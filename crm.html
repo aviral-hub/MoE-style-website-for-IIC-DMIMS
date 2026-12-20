@@ -30,9 +30,14 @@
   <div id="app"></div>
 
   <script>
-    const API_URL =
-      localStorage.getItem('iic_api_url') ||
-      'https://script.google.com/macros/s/AKfycbzHIBLvDDF95nndhqIZ96vcwufHA1V4C4cKSFWbNGbmSznXcrfUe9iYKWRYzHMqg5n1IQ/exec';
+    const DEFAULT_API_URL =
+      'https://script.google.com/macros/s/AKfycbxu4npFsr-fteAfQuPwKb9U1wsxrPe6nH4_NeFPejXDc60vT14dyHUtHTcAsPhPE2b5Bg/exec';
+
+    // Always prefer the new URL unless manually overridden
+    if (localStorage.getItem('iic_api_url') && localStorage.getItem('iic_api_url') !== DEFAULT_API_URL) {
+      localStorage.setItem('iic_api_url', DEFAULT_API_URL);
+    }
+    const API_URL = localStorage.getItem('iic_api_url') || DEFAULT_API_URL;
 
     const state = {
       view: 'home', // Always defaults to login gate when signed out
@@ -132,22 +137,13 @@
       return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${clean}/${clean}&details=${encodeURIComponent(details || '')}`;
     }
 
-    function todaysBirthdays() {
-      const md = new Date().toISOString().slice(5, 10);
-      return state.users.filter(u =>
-        String(u.birthday || '').slice(5, 10) === md &&
-        String(u.member_status || '').toLowerCase() === 'active'
-      );
-    }
-
     function setSession(user) {
       state.user = user;
       sessionStorage.setItem('iic_session', JSON.stringify(user));
       if ('Notification' in window && Notification.permission === 'default') {
         Notification.requestPermission();
       }
-      const needsProfile = String(user.profile_completed) !== 'true' && user.application_role !== 'Admin';
-      state.view = needsProfile ? 'profile_setup' : 'dashboard';
+      state.view = 'dashboard';
       bootstrapFromSheet();
       render();
     }
@@ -206,10 +202,10 @@
                   <input id="regName" required placeholder="Full Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
                   <input id="regEmail" type="email" required placeholder="Institutional / Personal Email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
                   <input id="regPass" type="password" required minlength="6" placeholder="Create Password (min 6 chars)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-                  <p class="text-[11px] text-slate-500">All new registrations start as <strong>Volunteer</strong>. Admins (Aviral & Vishwadeep) assign roles & KRAs.</p>
+                  <p class="text-[11px] text-slate-500">All new registrations start as <strong>Volunteer</strong>. Admins assign elevated roles & KRAs.</p>
                   <button type="submit" ${state.authLoading ? 'disabled' : ''}
                     class="w-full py-2.5 rounded-xl bg-tealbrand hover:opacity-95 disabled:opacity-60 text-white font-semibold text-sm transition">
-                    ${state.authLoading ? 'Creating Account...' : 'Register & Set Up Profile'}
+                    ${state.authLoading ? 'Creating Account...' : 'Register Account'}
                   </button>
                 </form>
               `}
@@ -230,7 +226,8 @@
         if (!res.success || !res.user) {
           throw new Error(res.error || 'Invalid email or password.');
         }
-        if (String(res.user.member_status || '').toLowerCase() !== 'active') {
+        const statusVal = String(res.user.member_status || res.user.status || '').toLowerCase();
+        if (statusVal !== 'active') {
           throw new Error('Your account is paused or inactive. Contact Admin.');
         }
         setSession(res.user);
@@ -256,7 +253,7 @@
           throw new Error(res.error || 'Registration failed.');
         }
         setSession(res.user);
-        showToast('Registered as Volunteer! Complete your profile setup.');
+        showToast('Registered as Volunteer!');
       } catch (err) {
         state.authError = err.message;
       } finally {
@@ -265,62 +262,10 @@
       }
     }
 
-    function renderProfileSetup() {
-      const u = state.user;
-      return `
-        <div class="max-w-2xl mx-auto bg-white rounded-2xl border p-6 shadow-sm space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-xl font-bold text-navy">Complete Your Profile</h2>
-              <p class="text-xs text-slate-500">Add your birthday, WhatsApp number, skills, and social links to unlock the dashboard.</p>
-            </div>
-            <button onclick="logout()" class="text-xs text-rose-600 font-semibold hover:underline">Logout</button>
-          </div>
-          <form onsubmit="saveProfile(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input id="pName" value="${u.full_name || ''}" required placeholder="Full Name" class="px-3 py-2 rounded-xl border text-sm" />
-            <input id="pBday" type="date" value="${u.birthday || ''}" required class="px-3 py-2 rounded-xl border text-sm" />
-            <input id="pPhone" value="${u.phone || ''}" placeholder="WhatsApp Number (e.g. 9198...)" class="px-3 py-2 rounded-xl border text-sm" />
-            <input id="pSkills" value="${u.skills || ''}" placeholder="Skills (Design, Analytics, Outreach)" class="px-3 py-2 rounded-xl border text-sm" />
-            <input id="pLinkedin" placeholder="LinkedIn URL" class="px-3 py-2 rounded-xl border text-sm" />
-            <input id="pGithub" placeholder="GitHub / Portfolio URL" class="px-3 py-2 rounded-xl border text-sm" />
-            <textarea id="pBio" rows="2" placeholder="Short bio" class="md:col-span-2 px-3 py-2 rounded-xl border text-sm">${u.bio || ''}</textarea>
-            <button class="md:col-span-2 py-2.5 rounded-xl bg-navy text-white font-semibold text-sm hover:opacity-95">
-              Save Profile & Enter Command Centre
-            </button>
-          </form>
-        </div>`;
-    }
-
-    async function saveProfile(e) {
-      e.preventDefault();
-      try {
-        const payload = {
-          action: 'completeProfile',
-          user_id: state.user.id,
-          full_name: document.getElementById('pName').value.trim(),
-          birthday: document.getElementById('pBday').value,
-          phone: document.getElementById('pPhone').value.trim(),
-          skills: document.getElementById('pSkills').value.trim(),
-          bio: document.getElementById('pBio').value.trim(),
-          social_links: {
-            linkedin: document.getElementById('pLinkedin').value.trim(),
-            github: document.getElementById('pGithub').value.trim()
-          }
-        };
-        const res = await postApi(payload);
-        if (!res.success) throw new Error(res.error || 'Could not save profile');
-        state.user = { ...state.user, ...payload, profile_completed: 'true' };
-        sessionStorage.setItem('iic_session', JSON.stringify(state.user));
-        state.view = 'dashboard';
-        showToast('Profile saved!');
-      } catch (err) {
-        showToast(err.message);
-      }
-    }
-
     function renderShell() {
-      const isAdmin = state.user.application_role === 'Admin';
-      const bdays = todaysBirthdays();
+      const role = state.user.application_role || state.user.role || 'Volunteer';
+      const displayName = state.user.full_name || state.user.name || state.user.email;
+      const isAdmin = role === 'Admin';
       const nav = [
         ['dashboard', 'Dashboard'],
         ['tasks', 'Tasks & Multi-Assign'],
@@ -346,8 +291,8 @@
                   </span>
                 </div>
                 <div class="font-bold text-base mt-0.5">Command Centre</div>
-                <div class="text-[11px] text-slate-300 mt-1 truncate">${state.user.full_name}</div>
-                <div class="text-[10px] text-teal-300 font-semibold">${state.user.application_role}</div>
+                <div class="text-[11px] text-slate-300 mt-1 truncate">${displayName}</div>
+                <div class="text-[10px] text-teal-300 font-semibold">${role}</div>
               </div>
               <nav class="flex md:flex-col gap-1 overflow-x-auto">
                 <button onclick="logout()" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap text-slate-200 hover:bg-white/10">Home (Login)</button>
@@ -364,8 +309,7 @@
           </aside>
 
           <main class="flex-1 p-4 md:p-6 pb-20 md:pb-6 space-y-4 overflow-x-hidden">
-            ${bdays.length ? `<div class="p-3 rounded-xl bg-amber-50 border border-gold text-navy text-xs font-semibold">Birthday Today: ${bdays.map(b => b.full_name).join(', ')} — send wishes!</div>` : ''}
-            ${renderMainView(isAdmin)}
+            ${renderMainView(isAdmin, role, displayName)}
           </main>
         </div>
 
@@ -378,9 +322,7 @@
         </div>`;
     }
 
-    function renderMainView(isAdmin) {
-      if (state.view === 'profile_setup') return renderProfileSetup();
-
+    function renderMainView(isAdmin, role, displayName) {
       if (state.view === 'dashboard') {
         const myTasks = state.tasks.filter(t => String(t.owner_ids || '').split(',').includes(state.user.id));
         const today = new Date().toISOString().slice(0, 10);
@@ -391,7 +333,7 @@
         return `
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-xl font-bold text-navy">Welcome, ${state.user.full_name}</h2>
+              <h2 class="text-xl font-bold text-navy">Welcome, ${displayName}</h2>
               <p class="text-xs text-slate-500">Your IIC DMIMS command centre at a glance.</p>
             </div>
             <button onclick="exportTasksCsv()" class="px-3 py-1.5 rounded-xl border bg-white text-xs font-semibold hover:bg-slate-50">Export Tasks CSV</button>
@@ -433,7 +375,7 @@
               <input id="tkTitle" required placeholder="Task title" class="w-full px-3 py-2 rounded-xl border text-xs" />
               <select id="tkKra" class="w-full px-3 py-2 rounded-xl border text-xs">${state.kras.map(k=>`<option value="${k.id}">${k.id} - ${k.name}</option>`).join('')}</select>
               <label class="block text-[11px] font-semibold text-slate-600">Primary Owners (Ctrl/Cmd + click for multiple)</label>
-              <select id="tkOwners" multiple class="w-full px-2 py-1.5 rounded-xl border text-xs h-28">${state.users.map(u=>`<option value="${u.id}">${u.full_name} (${u.application_role})</option>`).join('')}</select>
+              <select id="tkOwners" multiple class="w-full px-2 py-1.5 rounded-xl border text-xs h-28">${state.users.map(u=>`<option value="${u.id}">${u.full_name || u.name} (${u.application_role || u.role})</option>`).join('')}</select>
               <input id="tkDue" type="date" class="w-full px-3 py-2 rounded-xl border text-xs" />
               <input id="tkOut" required placeholder="Expected output" class="w-full px-3 py-2 rounded-xl border text-xs" />
               <input id="tkAcc" required placeholder="Acceptance criteria" class="w-full px-3 py-2 rounded-xl border text-xs" />
@@ -447,13 +389,13 @@
                   <div class="bg-white rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div class="font-bold text-sm text-navy">${t.title}</div>
-                      <div class="text-xs text-slate-500">${t.kra_id} · Due ${t.due_date || 'TBD'} · Owners: ${ownerObjs.map(o=>o.full_name).join(', ') || t.owner_ids}</div>
+                      <div class="text-xs text-slate-500">${t.kra_id} · Due ${t.due_date || 'TBD'} · Owners: ${ownerObjs.map(o=>o.full_name || o.name).join(', ') || t.owner_ids}</div>
                       <div class="text-[11px] text-slate-400 mt-0.5">Status: ${t.status}</div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                       <a href="${waLink(ownerObjs[0], t.title)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white">WhatsApp</a>
                       <a href="${gcalLink(t.title, t.due_date, t.expected_output)}" target="_blank" class="px-2.5 py-1 rounded-lg border">Calendar</a>
-                      ${(isAdmin || state.user.application_role === 'IIC Convenor') ? `<button onclick="reviewTask('${t.id}','Approved')" class="px-2.5 py-1 rounded-lg bg-tealbrand text-white">Approve</button>` : ''}
+                      ${(isAdmin || role === 'IIC Convenor') ? `<button onclick="reviewTask('${t.id}','Approved')" class="px-2.5 py-1 rounded-lg bg-tealbrand text-white">Approve</button>` : ''}
                     </div>
                   </div>`;
               }).join('') || '<div class="bg-white rounded-2xl border p-6 text-xs text-slate-500 text-center">No tasks yet. Create the first task on the left.</div>'}
@@ -555,7 +497,7 @@
                         <div class="font-bold text-navy">Attendance</div>
                         ${state.users.map(u => `
                           <div class="flex justify-between items-center">
-                            <span class="truncate pr-2">${u.full_name}</span>
+                            <span class="truncate pr-2">${u.full_name || u.name}</span>
                             <select onchange="setAttendance('${m.id}','${u.id}',this.value)" class="border rounded px-1.5 py-0.5">
                               ${['Present','Late','Absent'].map(st => `<option ${m.attendance?.[u.id]===st?'selected':''}>${st}</option>`).join('')}
                             </select>
@@ -590,22 +532,25 @@
           <div class="bg-white rounded-2xl border overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-50 text-slate-500">
-                <tr><th class="p-3">Member</th><th class="p-3">Birthday</th><th class="p-3">Role</th><th class="p-3">Status</th><th class="p-3">KRAs</th><th class="p-3">WhatsApp</th></tr>
+                <tr><th class="p-3">Member</th><th class="p-3">Role</th><th class="p-3">Status</th><th class="p-3">Points</th><th class="p-3">WhatsApp</th></tr>
               </thead>
               <tbody class="divide-y">
-                ${state.users.map(u => `
-                  <tr>
-                    <td class="p-3 font-semibold text-navy">${u.full_name}<div class="text-slate-400 font-normal">${u.email}</div></td>
-                    <td class="p-3">${u.birthday || '-'}</td>
-                    <td class="p-3">
-                      ${isAdmin ? `<select onchange="adminUpdateUser('${u.id}','application_role',this.value)" class="border rounded px-2 py-1">${['Volunteer','KRA Coordinator','IIC Convenor','Admin'].map(r=>`<option ${u.application_role===r?'selected':''}>${r}</option>`).join('')}</select>` : u.application_role}
-                    </td>
-                    <td class="p-3">
-                      ${isAdmin ? `<select onchange="adminUpdateUser('${u.id}','member_status',this.value)" class="border rounded px-2 py-1">${['Active','Paused','Inactive'].map(s=>`<option ${u.member_status===s?'selected':''}>${s}</option>`).join('')}</select>` : u.member_status}
-                    </td>
-                    <td class="p-3">${isAdmin ? `<input value="${u.kra_ids||''}" onchange="adminUpdateUser('${u.id}','kra_ids',this.value)" placeholder="KRA-1,KRA-2" class="border rounded px-2 py-1 w-28" />` : (u.kra_ids||'-')}</td>
-                    <td class="p-3"><a href="${waLink(u, 'IIC DMIMS Check-in')}" target="_blank" class="text-emerald-700 font-semibold underline">Message</a></td>
-                  </tr>`).join('')}
+                ${state.users.map(u => {
+                  const uRole = u.application_role || u.role || 'Volunteer';
+                  const uStatus = u.member_status || u.status || 'Active';
+                  return `
+                    <tr>
+                      <td class="p-3 font-semibold text-navy">${u.full_name || u.name}<div class="text-slate-400 font-normal">${u.email}</div></td>
+                      <td class="p-3">
+                        ${isAdmin ? `<select onchange="adminUpdateUser('${u.id}','role',this.value)" class="border rounded px-2 py-1">${['Volunteer','KRA Coordinator','IIC Convenor','Admin'].map(r=>`<option ${uRole===r?'selected':''}>${r}</option>`).join('')}</select>` : uRole}
+                      </td>
+                      <td class="p-3">
+                        ${isAdmin ? `<select onchange="adminUpdateUser('${u.id}','status',this.value)" class="border rounded px-2 py-1">${['Active','Paused','Inactive'].map(s=>`<option ${uStatus===s?'selected':''}>${s}</option>`).join('')}</select>` : uStatus}
+                      </td>
+                      <td class="p-3 font-semibold">${u.points || 0}</td>
+                      <td class="p-3"><a href="${waLink(u, 'IIC DMIMS Check-in')}" target="_blank" class="text-emerald-700 font-semibold underline">Message</a></td>
+                    </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>`;
@@ -626,7 +571,7 @@
           <div class="bg-white rounded-2xl border divide-y max-w-2xl">
             ${sorted.map((u,i)=>`
               <div class="p-3.5 flex justify-between items-center text-sm">
-                <span><strong class="text-navy mr-2">#${i+1}</strong>${u.full_name} <span class="text-xs text-slate-500">(${u.application_role})</span></span>
+                <span><strong class="text-navy mr-2">#${i+1}</strong>${u.full_name || u.name} <span class="text-xs text-slate-500">(${u.application_role || u.role})</span></span>
                 <span class="font-bold text-gold">${u.points||0} pts</span>
               </div>`).join('')}
           </div>`;
@@ -697,10 +642,11 @@
 
     async function reviewTask(taskId, status) {
       try {
+        const role = state.user.application_role || state.user.role || 'Volunteer';
         const res = await postApi({
           action: 'transitionTask',
           actor_id: state.user.id,
-          actor_role: state.user.application_role,
+          actor_role: role,
           task_id: taskId,
           status,
           quality_score: status === 'Approved' ? 4 : undefined,
@@ -716,10 +662,11 @@
 
     async function adminUpdateUser(targetId, field, value) {
       try {
+        const role = state.user.application_role || state.user.role || 'Volunteer';
         const res = await postApi({
           action: 'adminUpdateUser',
           actor_id: state.user.id,
-          actor_role: state.user.application_role,
+          actor_role: role,
           target_id: targetId,
           [field]: value
         });
@@ -735,9 +682,10 @@
       e.preventDefault();
       const message = document.getElementById('chatMsg').value.trim();
       const tagged_task_id = document.getElementById('chatTag').value;
+      const actorName = state.user.full_name || state.user.name || state.user.email;
       try {
-        await postApi({ action: 'postChat', actor_id: state.user.id, actor_name: state.user.full_name, message, tagged_task_id });
-        showToast(`Message sent by ${state.user.full_name}`, true);
+        await postApi({ action: 'postChat', actor_id: state.user.id, actor_name: actorName, message, tagged_task_id });
+        showToast(`Message sent by ${actorName}`, true);
         bootstrapFromSheet();
       } catch (err) { showToast(err.message); }
     }
@@ -781,11 +729,12 @@
 
     async function addMeeting(e) {
       e.preventDefault();
+      const actorName = state.user.full_name || state.user.name || state.user.email;
       try {
         await postApi({
           action: 'saveMeeting',
           actor_id: state.user.id,
-          actor_name: state.user.full_name,
+          actor_name: actorName,
           title: document.getElementById('mtgTitle').value.trim(),
           date_iso: document.getElementById('mtgDate').value,
           location: document.getElementById('mtgLoc').value.trim()
@@ -798,14 +747,16 @@
     async function setAttendance(mtgId, userId, status) {
       const m = state.meetings.find(x => x.id === mtgId);
       if (!m) return;
+      const actorName = state.user.full_name || state.user.name || state.user.email;
       m.attendance[userId] = status;
-      await postApi({ action: 'saveMeeting', id: mtgId, actor_name: state.user.full_name, attendees_json: m.attendance });
+      await postApi({ action: 'saveMeeting', id: mtgId, actor_name: actorName, attendees_json: m.attendance });
     }
 
     async function saveMom(mtgId) {
       const notes = document.getElementById('mom_' + mtgId).value;
+      const actorName = state.user.full_name || state.user.name || state.user.email;
       try {
-        await postApi({ action: 'saveMeeting', id: mtgId, actor_name: state.user.full_name, minutes_json: { notes } });
+        await postApi({ action: 'saveMeeting', id: mtgId, actor_name: actorName, minutes_json: { notes } });
         showToast('Minutes of Meeting saved');
         bootstrapFromSheet();
       } catch (err) { showToast(err.message); }
