@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — IIC DMIMS Command Centre</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center p-4 transition-colors duration-200">
+
+  <!-- Top Right Theme Toggle -->
+  <div class="fixed top-4 right-4 flex items-center gap-2">
+    <button id="themeToggle" type="button"
+      class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+      Toggle Theme
+    </button>
+  </div>
+
+  <!-- Main Card -->
+  <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+    <!-- Header Banner -->
+    <div class="bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-6 text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center font-bold text-lg border border-white/25">
+          IIC
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">IIC DMIMS</h1>
+          <p class="text-xs text-indigo-100">Command Centre · Secure Access</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form Body -->
+    <div class="p-6">
+      <!-- Already Logged-in Notice -->
+      <div id="sessionBanner" class="hidden mb-5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            Signed in as <strong id="sessionName"></strong> (<span id="sessionRole"></span>)
+          </div>
+          <div class="flex gap-2">
+            <a href="index.html" class="font-semibold underline">Open Dashboard</a>
+            <button id="clearSessionBtn" type="button" class="text-rose-600 dark:text-rose-400 font-semibold">Sign out</button>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="text-base font-semibold mb-1">Sign in to your account</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">
+        Enter the email and password registered in the Google Sheet <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">Users</code> tab.
+      </p>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="email" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
+          <input id="email" type="email" required autocomplete="email" placeholder="admin@dmims.edu"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="password" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password</label>
+            <button id="togglePass" type="button" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">Show</button>
+          </div>
+          <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <label class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 cursor-pointer">
+            <input id="rememberMe" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            Keep me signed in
+          </label>
+          <button id="toggleDiag" type="button" class="text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 underline">
+            API Settings
+          </button>
+        </div>
+
+        <!-- Status / Error Alert -->
+        <div id="alertBox" class="hidden p-3 rounded-xl text-xs font-medium"></div>
+
+        <button id="submitBtn" type="submit"
+          class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+          <span id="btnSpinner" class="hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+          <span id="btnText">Sign In</span>
+        </button>
+      </form>
+
+      <!-- Collapsible API Settings & Connection Test -->
+      <div id="diagPanel" class="hidden mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <div>
+          <label for="apiUrlInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+            Apps Script Web App URL
+          </label>
+          <input id="apiUrlInput" type="url"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono" />
+        </div>
+        <div class="flex gap-2">
+          <button id="saveApiUrlBtn" type="button"
+            class="px-3 py-1.5 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-medium hover:opacity-90">
+            Save URL
+          </button>
+          <button id="testApiBtn" type="button"
+            class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+            Test Connection
+          </button>
+        </div>
+        <p id="diagResult" class="text-[11px] text-slate-500 break-words"></p>
+      </div>
+    </div>
+
+    <div class="px-6 py-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 text-center text-[11px] text-slate-500">
+      Connected to Google Sheets Backend · Role-Based Access (Admin / Lead / Volunteer)
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzHIBLvDDF95nndhqIZ96vcwufHA1V4C4cKSFWbNGbmSznXcrfUe9iYKWRYzHMqg5n1IQ/exec';
+    const REDIRECT_AFTER_LOGIN = 'index.html';
+
+    function getApiUrl() {
+      return (localStorage.getItem('iic_sheet_api_url') || DEFAULT_API_URL).trim();
+    }
+
+    // Theme handling
+    const htmlEl = document.documentElement;
+    if (localStorage.getItem('iic_theme') === 'dark') {
+      htmlEl.classList.add('dark');
+    }
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      htmlEl.classList.toggle('dark');
+      localStorage.setItem('iic_theme', htmlEl.classList.contains('dark') ? 'dark' : 'light');
+    });
+
+    // Show/Hide password
+    const passwordInput = document.getElementById('password');
+    const togglePassBtn = document.getElementById('togglePass');
+    togglePassBtn.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      togglePassBtn.textContent = isHidden ? 'Hide' : 'Show';
+    });
+
+    // Alert helper
+    const alertBox = document.getElementById('alertBox');
+    function showAlert(message, type = 'error') {
+      alertBox.className = 'p-3 rounded-xl text-xs font-medium';
+      if (type === 'success') {
+        alertBox.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200', 'dark:bg-emerald-950/50', 'dark:text-emerald-300', 'dark:border-emerald-800');
+      } else {
+        alertBox.classList.add('bg-rose-50', 'text-rose-700', 'border', 'border-rose-200', 'dark:bg-rose-950/50', 'dark:text-rose-300', 'dark:border-rose-800');
+      }
+      alertBox.textContent = message;
+    }
+
+    // Check existing session
+    function refreshSessionBanner() {
+      const raw = localStorage.getItem('iic_user') || sessionStorage.getItem('iic_user');
+      const banner = document.getElementById('sessionBanner');
+      if (!raw) {
+        banner.classList.add('hidden');
+        return;
+      }
+      try {
+        const user = JSON.parse(raw);
+        document.getElementById('sessionName').textContent = user.name || user.email || 'User';
+        document.getElementById('sessionRole').textContent = user.role || 'Volunteer';
+        banner.classList.remove('hidden');
+      } catch {
+        banner.classList.add('hidden');
+      }
+    }
+    document.getElementById('clearSessionBtn').addEventListener('click', () => {
+      localStorage.removeItem('iic_user');
+      sessionStorage.removeItem('iic_user');
+      refreshSessionBanner();
+    });
+    refreshSessionBanner();
+
+    // API Diagnostics panel
+    const diagPanel = document.getElementById('diagPanel');
+    const apiUrlInput = document.getElementById('apiUrlInput');
+    const diagResult = document.getElementById('diagResult');
+    apiUrlInput.value = getApiUrl();
+
+    document.getElementById('toggleDiag').addEventListener('click', () => {
+      diagPanel.classList.toggle('hidden');
+    });
+
+    document.getElementById('saveApiUrlBtn').addEventListener('click', () => {
+      const val = apiUrlInput.value.trim();
+      if (!val) return;
+      localStorage.setItem('iic_sheet_api_url', val);
+      diagResult.textContent = 'URL saved to browser storage.';
+    });
+
+    document.getElementById('testApiBtn').addEventListener('click', async () => {
+      diagResult.textContent = 'Testing GET ?action=getDashboard...';
+      try {
+        const res = await fetch(`${getApiUrl()}?action=getDashboard`);
+        const text = await res.text();
+        try {
+          const data = JSON.parse(text);
+          if (data.success) {
+            diagResult.textContent = `Connected. Users: ${(data.users || []).length}, Tasks: ${(data.tasks || []).length}.`;
+          } else {
+            diagResult.textContent = `API responded with error: ${data.error || 'Unknown'}`;
+          }
+        } catch {
+          diagResult.textContent = 'Received non-JSON response (likely a Google Sign-in page). Ensure Web App access is set to "Anyone".';
+        }
+      } catch (err) {
+        diagResult.textContent = `Network/CORS error: ${err.message}`;
+      }
+    });
+
+    // Login submission
+    const loginForm = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const btnSpinner = document.getElementById('btnSpinner');
+    const btnText = document.getElementById('btnText');
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.classList.add('hidden');
+
+      const email = document.getElementById('email').value.trim();
+      const password = passwordInput.value;
+      const remember = document.getElementById('rememberMe').checked;
+
+      submitBtn.disabled = true;
+      btnSpinner.classList.remove('hidden');
+      btnText.textContent = 'Verifying...';
+
+      try {
+        const res = await fetch(getApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'login', email, password })
+        });
+
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error('Server returned HTML instead of JSON. Check that Apps Script Web App is deployed with "Who has access: Anyone".');
+        }
+
+        if (!data.success) {
+          throw new Error(data.error || 'Invalid email or password.');
+        }
+
+        const storage = remember ? localStorage : sessionStorage;
+        localStorage.removeItem('iic_user');
+        sessionStorage.removeItem('iic_user');
+        storage.setItem('iic_user', JSON.stringify(data.user));
+
+        showAlert(`Welcome, ${data.user.name || data.user.email} (${data.user.role}). Redirecting...`, 'success');
+        setTimeout(() => {
+          window.location.href = REDIRECT_AFTER_LOGIN;
+        }, 700);
+      } catch (err) {
+        showAlert(err.message || 'Unable to sign in. Please try again.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        btnSpinner.classList.add('hidden');
+        btnText.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>
