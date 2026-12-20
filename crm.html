@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IIC DMIMS — Command Centre</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .kanban-col.drag-over { background-color: rgba(99, 102, 241, 0.08); border-color: #6366f1; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased">
+
+  <!-- LOGIN OVERLAY -->
+  <div id="loginOverlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+      <div class="bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center font-bold border border-white/25">IIC</div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">IIC DMIMS</h1>
+          <p class="text-xs text-indigo-100">Command Centre · Secure Login</p>
+        </div>
+      </div>
+      <div class="p-6 space-y-4">
+        <form id="loginForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Email</label>
+            <input id="loginEmail" type="email" required placeholder="admin@dmims.edu"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Password</label>
+            <input id="loginPassword" type="password" required placeholder="••••••••"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <p id="loginError" class="hidden text-xs text-rose-500 font-medium"></p>
+          <button id="loginBtn" type="submit"
+            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+            Sign In with Google Sheet
+          </button>
+        </form>
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+          <span class="mx-3 text-[11px] text-slate-400 uppercase">Or Preview Offline</span>
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="enterDemo('Admin')"
+            class="py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100">
+            Demo Admin
+          </button>
+          <button onclick="enterDemo('Volunteer')"
+            class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100">
+            Demo Volunteer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div class="flex h-screen overflow-hidden">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 transition-all duration-200">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0">IIC</div>
+          <div class="truncate">
+            <div class="text-sm font-bold leading-tight">IIC DMIMS</div>
+            <div class="text-[11px] text-slate-500">Command Centre</div>
+          </div>
+        </div>
+      </div>
+
+      <nav id="navList" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
+
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="flex items-center gap-2.5 px-2 py-1.5">
+          <div id="userAvatar" class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0">A</div>
+          <div class="min-w-0 flex-1">
+            <div id="userName" class="text-xs font-semibold truncate">AVIRAL PATHAK</div>
+            <div id="userRole" class="text-[10px] text-slate-500 truncate">Admin</div>
+          </div>
+          <button onclick="logout()" title="Sign out" class="text-xs text-rose-500 hover:underline font-medium">Exit</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN AREA -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <!-- TOP BAR -->
+      <header class="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <h2 id="pageTitle" class="text-base font-bold truncate">Dashboard</h2>
+          <span id="syncBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Demo Mode</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openCmdPalette()" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
+            <span>Search...</span>
+            <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px]">Ctrl+K</kbd>
+          </button>
+          <button onclick="syncFromSheet()" title="Sync with Google Sheet" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+            Sync
+          </button>
+          <button onclick="openApiModal()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+            API
+          </button>
+          <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+            Theme
+          </button>
+          <button onclick="openNewTaskModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+            + New Task
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW CONTAINER -->
+      <main id="mainContent" class="flex-1 overflow-y-auto p-5 fade-in"></main>
+    </div>
+  </div>
+
+  <!-- NEW TASK MODAL -->
+  <div id="taskModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-bold">Create New Task</h3>
+        <button onclick="closeModal('taskModal')" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <form id="newTaskForm" class="space-y-3">
+        <input id="tTitle" required placeholder="Task title" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="tAssignee" placeholder="Assignee name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
+          <select id="tKra" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+            <option>Innovation</option>
+            <option>Events</option>
+            <option>Outreach</option>
+            <option>Documentation</option>
+            <option>Media</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="tStatus" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+            <option>Open</option>
+            <option>In Progress</option>
+            <option>Submitted</option>
+            <option>Completed</option>
+          </select>
+          <input id="tDue" type="date" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add Task</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- API SETTINGS MODAL -->
+  <div id="apiModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Google Apps Script Endpoint</h3>
+        <button onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <input id="apiUrlField" type="url" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono" />
+      <div class="flex gap-2">
+        <button onclick="saveApiUrl()" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save & Sync</button>
+        <button onclick="resetApiUrl()" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs">Reset Default</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Ctrl+K) -->
+  <div id="cmdModal" class="fixed inset-0 z-50 hidden items-start justify-center pt-20 bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <input id="cmdInput" placeholder="Jump to view or action..." class="w-full px-4 py-3 text-sm bg-transparent border-b border-slate-200 dark:border-slate-800 outline-none" />
+      <div id="cmdResults" class="max-h-64 overflow-y-auto p-2 space-y-1 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg"></div>
+
+  <script>
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzHIBLvDDF95nndhqIZ96vcwufHA1V4C4cKSFWbNGbmSznXcrfUe9iYKWRYzHMqg5n1IQ/exec';
+    function getApiUrl() {
+      return localStorage.getItem('iic_sheet_api_url') || DEFAULT_API_URL;
+    }
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'tasks', label: 'My Tasks' },
+      { id: 'pipeline', label: 'Pipeline' },
+      { id: 'collaboration', label: 'Collaboration' },
+      { id: 'events', label: 'Projects & Events' },
+      { id: 'kra', label: 'KRA Directory' },
+      { id: 'team', label: 'Team Directory' },
+      { id: 'performance', label: 'Performance' },
+      { id: 'leaderboard', label: 'Leaderboard' },
+      { id: 'notifications', label: 'Notifications' },
+      { id: 'admin', label: 'Admin Panel', adminOnly: true }
+    ];
+
+    const KRAS = [
+      { code: 'KRA-1', name: 'Innovation', lead: 'AVIRAL PATHAK', desc: 'Ideation challenges, prototyping labs, and patent support.' },
+      { code: 'KRA-2', name: 'Events', lead: 'Riya Sharma', desc: 'Hackathons, workshops, speaker sessions, and bootcamps.' },
+      { code: 'KRA-3', name: 'Outreach', lead: 'Karan Mehta', desc: 'Industry tie-ups, alumni mentorship, and campus publicity.' },
+      { code: 'KRA-4', name: 'Documentation', lead: 'Sneha Verma', desc: 'IIC portal reporting, minutes of meeting, and compliance.' },
+      { code: 'KRA-5', name: 'Media', lead: 'Aditya Joshi', desc: 'Posters, reels, photography, and social media updates.' }
+    ];
+
+    let state = {
+      view: 'dashboard',
+      user: JSON.parse(localStorage.getItem('iic_user') || 'null'),
+      live: false,
+      tasks: [
+        { id: 't1', title: 'Prepare IIC Q4 Impact Report', assignee: 'AVIRAL PATHAK', kra: 'Documentation', status: 'Open', dueDate: '2026-12-22' },
+        { id: 't2', title: 'Finalize Smart India Hackathon Pitch Deck', assignee: 'Riya Sharma', kra: 'Innovation', status: 'In Progress', dueDate: '2026-12-20' },
+        { id: 't3', title: 'Design Design-Thinking Workshop Poster', assignee: 'Aditya Joshi', kra: 'Media', status: 'Submitted', dueDate: '2026-12-19' },
+        { id: 't4', title: 'Confirm Guest Speaker for Startup Day', assignee: 'Karan Mehta', kra: 'Outreach', status: 'Completed', dueDate: '2026-12-15' }
+      ],
+      users: [
+        { id: 'u1', name: 'AVIRAL PATHAK', email: 'admin@dmims.edu', role: 'Admin', status: 'Active', points: 240 },
+        { id: 'u2', name: 'Riya Sharma', email: 'riya@dmims.edu', role: 'Lead', status: 'Active', points: 195 },
+        { id: 'u3', name: 'Karan Mehta', email: 'karan@dmims.edu', role: 'Volunteer', status: 'Active', points: 150 },
+        { id: 'u4', name: 'Sneha Verma', email: 'sneha@dmims.edu', role: 'Volunteer', status: 'Active', points: 120 }
+      ],
+      events: [
+        { id: 'e1', title: 'National Startup Day Bootcamp', date: '2027-01-16', category: 'Workshop', lead: 'Riya Sharma', status: 'Upcoming' },
+        { id: 'e2', title: 'Campus Ideathon 2027', date: '2027-01-28', category: 'Competition', lead: 'AVIRAL PATHAK', status: 'Planning' },
+        { id: 'e3', title: 'IPR & Patent Filing Clinic', date: '2026-12-29', category: 'Seminar', lead: 'Sneha Verma', status: 'Confirmed' }
+      ],
+      announcements: [
+        { id: 'a1', author: 'AVIRAL PATHAK', role: 'Admin', message: 'Welcome to the upgraded IIC DMIMS Command Centre. Please keep your assigned tasks updated in the Pipeline!', timestamp: 'Just now' }
+      ],
+      notifications: [
+        { id: 'n1', text: 'Q4 Impact Report due soon.', time: '1h ago', read: false },
+        { id: 'n2', text: 'Workshop Poster submitted for review.', time: '3h ago', read: false }
+      ],
+      taskFilter: 'All',
+      taskSearch: '',
+      chartInstance: null
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('iic_theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+      if (state.view === 'performance') renderPerformanceChart();
+    }
+    if (localStorage.getItem('iic_theme') === 'dark') document.documentElement.classList.add('dark');
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+    function openNewTaskModal() { openModal('taskModal'); }
+    function openApiModal() {
+      document.getElementById('apiUrlField').value = getApiUrl();
+      openModal('apiModal');
+    }
+    function saveApiUrl() {
+      const v = document.getElementById('apiUrlField').value.trim();
+      if (v) localStorage.setItem('iic_sheet_api_url', v);
+      closeModal('apiModal');
+      syncFromSheet();
+    }
+    function resetApiUrl() {
+      localStorage.removeItem('iic_sheet_api_url');
+      document.getElementById('apiUrlField').value = DEFAULT_API_URL;
+      toast('Reset to default URL');
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(getApiUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    async function syncFromSheet() {
+      const badge = document.getElementById('syncBadge');
+      try {
+        const res = await fetch(`${getApiUrl()}?action=getDashboard`);
+        const data = await res.json();
+        if (data && data.success) {
+          if (Array.isArray(data.tasks) && data.tasks.length) state.tasks = data.tasks;
+          if (Array.isArray(data.users) && data.users.length) state.users = data.users;
+          if (Array.isArray(data.events) && data.events.length) state.events = data.events;
+          if (Array.isArray(data.announcements) && data.announcements.length) state.announcements = data.announcements;
+          state.live = true;
+          badge.textContent = 'Sheet Live';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
+          toast('Synced with Google Sheet');
+          renderView();
+        }
+      } catch (e) {
+        state.live = false;
+        badge.textContent = 'Demo Mode';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300';
+        toast('Using offline demo data');
+      }
+    }
+
+    function initAuth() {
+      const overlay = document.getElementById('loginOverlay');
+      if (state.user) {
+        overlay.classList.add('hidden');
+        document.getElementById('userName').textContent = state.user.name || state.user.email;
+        document.getElementById('userRole').textContent = state.user.role || 'Volunteer';
+        document.getElementById('userAvatar').textContent = (state.user.name || 'A')[0].toUpperCase();
+        renderNav();
+        renderView();
+        syncFromSheet();
+      } else {
+        overlay.classList.remove('hidden');
+      }
+    }
+
+    function enterDemo(role) {
+      state.user = { id: 'demo', name: role === 'Admin' ? 'AVIRAL PATHAK' : 'Volunteer Demo', email: role === 'Admin' ? 'admin@dmims.edu' : 'user@dmims.edu', role };
+      localStorage.setItem('iic_user', JSON.stringify(state.user));
+      initAuth();
+    }
+
+    function logout() {
+      localStorage.removeItem('iic_user');
+      state.user = null;
+      initAuth();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('loginError');
+      err.classList.add('hidden');
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      try {
+        const data = await apiPost({ action: 'login', email, password });
+        if (!data.success) throw new Error(data.error || 'Invalid credentials');
+        state.user = data.user;
+        localStorage.setItem('iic_user', JSON.stringify(data.user));
+        initAuth();
+      } catch (ex) {
+        err.textContent = ex.message || 'Login failed. Try Demo Admin to preview.';
+        err.classList.remove('hidden');
+      }
+    });
+
+    function renderNav() {
+      const nav = document.getElementById('navList');
+      const isAdmin = state.user && state.user.role === 'Admin';
+      nav.innerHTML = NAV_ITEMS.filter(i => !i.adminOnly || isAdmin).map(item => `
+        <button onclick="switchView('${item.id}')"
+          class="w-full text-left px-3 py-2 rounded-xl font-medium transition ${state.view === item.id
+            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+          ${item.label}
+        </button>
+      `).join('');
+    }
+
+    function switchView(id) {
+      state.view = id;
+      const item = NAV_ITEMS.find(n => n.id === id);
+      document.getElementById('pageTitle').textContent = item ? item.label : 'Dashboard';
+      renderNav();
+      renderView();
+    }
+
+    function getStats() {
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        open: state.tasks.filter(t => t.status === 'Open').length,
+        dueToday: state.tasks.filter(t => t.dueDate === today && t.status !== 'Completed').length,
+        overdue: state.tasks.filter(t => t.dueDate && t.dueDate < today && t.status !== 'Completed').length,
+        submitted: state.tasks.filter(t => t.status === 'Submitted' || t.status === 'Completed').length
+      };
+    }
+
+    function statusBadge(s) {
+      const map = {
+        'Open': 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        'In Progress': 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+        'Submitted': 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+        'Completed': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+      };
+      return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${map[s] || map['Open']}">${s}</span>`;
+    }
+
+    function renderView() {
+      const el = document.getElementById('mainContent');
+      const v = state.view;
+      if (v === 'dashboard') {
+        const st = getStats();
+        el.innerHTML = `
+          <div class="mb-5">
+            <h1 class="text-xl font-bold">Welcome, ${(state.user?.name || 'AVIRAL').split(' ')[0]}</h1>
+            <p class="text-xs text-slate-500">Your IIC DMIMS command centre at a glance.</p>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            ${[
+              ['My Open Tasks', st.open, 'text-indigo-600'],
+              ['Due Today', st.dueToday, 'text-amber-600'],
+              ['Overdue', st.overdue, 'text-rose-600'],
+              ['Submitted / Done', st.submitted, 'text-emerald-600']
+            ].map(([label, val, color]) => `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-xs text-slate-500 font-medium">${label}</div>
+                <div class="text-2xl font-bold mt-1 ${color}">${val}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold">Recent Tasks</h3>
+              <button onclick="switchView('tasks')" class="text-xs text-indigo-600 font-semibold hover:underline">View all</button>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${state.tasks.slice(0, 5).map(t => `
+                <div class="py-2.5 flex items-center justify-between gap-3 text-sm">
+                  <div class="min-w-0">
+                    <div class="font-medium truncate">${t.title}</div>
+                    <div class="text-xs text-slate-500">${t.kra} · ${t.assignee || 'Unassigned'} · Due ${t.dueDate || 'TBD'}</div>
+                  </div>
+                  ${statusBadge(t.status)}
+                </div>
+              `).join('') || '<p class="text-xs text-slate-500 py-4">No tasks assigned yet.</p>'}
+            </div>
+          </div>`;
+      } else if (v === 'tasks') {
+        const filtered = state.tasks.filter(t =>
+          (state.taskFilter === 'All' || t.status === state.taskFilter) &&
+          (!state.taskSearch || t.title.toLowerCase().includes(state.taskSearch.toLowerCase()))
+        );
+        el.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <input value="${state.taskSearch}" oninput="state.taskSearch=this.value;renderView()" placeholder="Search tasks..."
+                class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+              <select onchange="state.taskFilter=this.value;renderView()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                ${['All','Open','In Progress','Submitted','Completed'].map(s => `<option ${state.taskFilter===s?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Export CSV</button>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 dark:bg-slate-800/50 text-slate-500">
+                <tr><th class="p-3">Task</th><th class="p-3">KRA</th><th class="p-3">Assignee</th><th class="p-3">Due</th><th class="p-3">Status</th><th class="p-3 text-right">Action</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${filtered.map(t => `
+                  <tr>
+                    <td class="p-3 font-medium">${t.title}</td>
+                    <td class="p-3">${t.kra}</td>
+                    <td class="p-3">${t.assignee || '-'}</td>
+                    <td class="p-3">${t.dueDate || '-'}</td>
+                    <td class="p-3">
+                      <select onchange="updateTaskStatus('${t.id}', this.value)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs">
+                        ${['Open','In Progress','Submitted','Completed'].map(s => `<option ${t.status===s?'selected':''}>${s}</option>`).join('')}
+                      </select>
+                    </td>
+                    <td class="p-3 text-right">
+                      ${state.user?.role === 'Admin' ? `<button onclick="deleteTask('${t.id}')" class="text-rose-500 hover:underline font-medium">Delete</button>` : '—'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (v === 'pipeline') {
+        const cols = ['Open', 'In Progress', 'Submitted', 'Completed'];
+        el.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${cols.map(col => `
+              <div class="kanban-col bg-slate-100/70 dark:bg-slate-900/60 rounded-2xl p-3 border-2 border-dashed border-transparent min-h-[320px]"
+                   ondragover="event.preventDefault();this.classList.add('drag-over')"
+                   ondragleave="this.classList.remove('drag-over')"
+                   ondrop="onDropTask(event,'${col}');this.classList.remove('drag-over')">
+                <div class="flex items-center justify-between mb-3 px-1">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">${col}</span>
+                  <span class="text-xs font-semibold text-slate-500">${state.tasks.filter(t => t.status === col).length}</span>
+                </div>
+                <div class="space-y-2.5">
+                  ${state.tasks.filter(t => t.status === col).map(t => `
+                    <div draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${t.id}')"
+                         class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-grab active:cursor-grabbing">
+                      <div class="text-xs font-semibold mb-1">${t.title}</div>
+                      <div class="text-[11px] text-slate-500 flex justify-between"><span>${t.kra}</span><span>${t.dueDate || ''}</span></div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'collaboration') {
+        el.innerHTML = `
+          <div class="max-w-2xl space-y-4">
+            <form onsubmit="postAnnouncement(event)" class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+              <textarea id="annInput" required rows="2" placeholder="Share an update with IIC DMIMS..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm outline-none"></textarea>
+              <button class="px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Post Update</button>
+            </form>
+            ${state.announcements.map(a => `
+              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="font-bold">${a.author} <span class="text-indigo-500 font-normal">(${a.role})</span></span>
+                  <span class="text-slate-400">${a.timestamp}</span>
+                </div>
+                <p class="text-sm text-slate-700 dark:text-slate-300">${a.message}</p>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'events') {
+        el.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${state.events.map(e => `
+              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <span class="text-[10px] font-bold uppercase text-indigo-600">${e.category}</span>
+                <h3 class="font-bold text-sm mt-1">${e.title}</h3>
+                <p class="text-xs text-slate-500 mt-2">Date: ${e.date} · Lead: ${e.lead}</p>
+                <div class="mt-3">${statusBadge(e.status)}</div>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'kra') {
+        el.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${KRAS.map(k => `
+              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div class="text-xs font-bold text-indigo-600">${k.code}</div>
+                <h3 class="font-bold text-sm mt-0.5">${k.name}</h3>
+                <p class="text-xs text-slate-500 mt-1">${k.desc}</p>
+                <div class="text-xs font-medium mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">Lead: ${k.lead}</div>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'team') {
+        el.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${state.users.map(u => `
+              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold flex items-center justify-center">${(u.name||'U')[0]}</div>
+                <div class="min-w-0">
+                  <div class="font-bold text-sm truncate">${u.name}</div>
+                  <div class="text-xs text-slate-500 truncate">${u.role} · ${u.status || 'Active'}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'performance') {
+        el.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl">
+            <h3 class="text-sm font-bold mb-3">Task Distribution by Status</h3>
+            <canvas id="perfChart" height="120"></canvas>
+          </div>`;
+        setTimeout(renderPerformanceChart, 30);
+      } else if (v === 'leaderboard') {
+        const sorted = [...state.users].sort((a,b) => (b.points||0) - (a.points||0));
+        el.innerHTML = `
+          <div class="max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+            ${sorted.map((u, idx) => `
+              <div class="p-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="w-6 text-center font-bold text-sm text-indigo-600">#${idx+1}</span>
+                  <div><div class="text-sm font-semibold">${u.name}</div><div class="text-[11px] text-slate-500">${u.role}</div></div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold">${u.points || 0} pts</span>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'notifications') {
+        el.innerHTML = `
+          <div class="max-w-xl space-y-2">
+            ${state.notifications.map(n => `
+              <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between text-xs">
+                <span>${n.text}</span><span class="text-slate-400">${n.time}</span>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (v === 'admin') {
+        el.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <form onsubmit="adminAddUser(event)" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 h-fit">
+              <h3 class="text-sm font-bold">Add Member to Google Sheet</h3>
+              <input id="admName" required placeholder="Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
+              <input id="admEmail" type="email" required placeholder="Email" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
+              <input id="admPass" required placeholder="Temp Password" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
+              <select id="admRole" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+                <option>Volunteer</option><option>Lead</option><option>Admin</option>
+              </select>
+              <button class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Add Member</button>
+            </form>
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <h3 class="text-sm font-bold mb-3">Manage Access</h3>
+              <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                ${state.users.map(u => `
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div><div class="font-semibold">${u.name}</div><div class="text-slate-500">${u.email}</div></div>
+                    <select onchange="adminChangeRole('${u.id}', this.value)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent">
+                      ${['Volunteer','Lead','Admin'].map(r => `<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
+                    </select>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    function renderPerformanceChart() {
+      const ctx = document.getElementById('perfChart');
+      if (!ctx) return;
+      if (state.chartInstance) state.chartInstance.destroy();
+      const counts = ['Open','In Progress','Submitted','Completed'].map(s => state.tasks.filter(t => t.status === s).length);
+      state.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Open','In Progress','Submitted','Completed'],
+          datasets: [{ label: 'Tasks', data: counts, backgroundColor: ['#94a3b8','#3b82f6','#f59e0b','#10b981'], borderRadius: 8 }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+    }
+
+    document.getElementById('newTaskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const task = {
+        id: 't' + Date.now(),
+        title: document.getElementById('tTitle').value.trim(),
+        assignee: document.getElementById('tAssignee').value.trim() || state.user?.name || '',
+        kra: document.getElementById('tKra').value,
+        status: document.getElementById('tStatus').value,
+        dueDate: document.getElementById('tDue').value
+      };
+      state.tasks.unshift(task);
+      closeModal('taskModal');
+      e.target.reset();
+      renderView();
+      toast('Task added');
+      if (state.live) {
+        try { await apiPost({ action: 'addTask', ...task, createdBy: state.user?.name }); } catch {}
+      }
+    });
+
+    async function updateTaskStatus(id, status) {
+      const t = state.tasks.find(x => String(x.id) === String(id));
+      if (!t) return;
+      t.status = status;
+      renderView();
+      toast(`Moved to ${status}`);
+      if (state.live) {
+        try { await apiPost({ action: 'updateTaskStatus', id, status }); } catch {}
+      }
+    }
+
+    function onDropTask(e, col) {
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain');
+      if (id) updateTaskStatus(id, col);
+    }
+
+    async function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => String(t.id) !== String(id));
+      renderView();
+      toast('Task deleted');
+      if (state.live) {
+        try { await apiPost({ action: 'adminDeleteTask', adminRole: state.user?.role, id }); } catch {}
+      }
+    }
+
+    async function postAnnouncement(e) {
+      e.preventDefault();
+      const msg = document.getElementById('annInput').value.trim();
+      if (!msg) return;
+      const item = { id: 'a' + Date.now(), author: state.user?.name || 'User', role: state.user?.role || 'Volunteer', message: msg, timestamp: 'Just now' };
+      state.announcements.unshift(item);
+      renderView();
+      toast('Update posted');
+      if (state.live) {
+        try { await apiPost({ action: 'addAnnouncement', ...item }); } catch {}
+      }
+    }
+
+    async function adminAddUser(e) {
+      e.preventDefault();
+      const u = {
+        id: 'u' + Date.now(),
+        name: document.getElementById('admName').value.trim(),
+        email: document.getElementById('admEmail').value.trim(),
+        password: document.getElementById('admPass').value.trim(),
+        role: document.getElementById('admRole').value,
+        status: 'Active',
+        points: 0
+      };
+      state.users.push(u);
+      renderView();
+      toast('Member added');
+      if (state.live) {
+        try { await apiPost({ action: 'adminAddUser', adminRole: state.user?.role, ...u }); } catch {}
+      }
+    }
+
+    async function adminChangeRole(id, role) {
+      const u = state.users.find(x => String(x.id) === String(id));
+      if (u) u.role = role;
+      toast('Role updated');
+      if (state.live) {
+        try { await apiPost({ action: 'adminUpdateUser', adminRole: state.user?.role, id, role }); } catch {}
+      }
+    }
+
+    function exportCSV() {
+      const rows = [['ID','Title','KRA','Assignee','Status','Due Date'], ...state.tasks.map(t => [t.id, `"${(t.title||'').replace(/"/g,'""')}"`, t.kra, t.assignee, t.status, t.dueDate])];
+      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'iic-dmims-tasks.csv';
+      a.click();
+    }
+
+    // Command Palette (Ctrl+K)
+    function openCmdPalette() {
+      openModal('cmdModal');
+      const input = document.getElementById('cmdInput');
+      input.value = '';
+      renderCmdResults('');
+      setTimeout(() => input.focus(), 40);
+    }
+    function renderCmdResults(q) {
+      const res = document.getElementById('cmdResults');
+      const items = NAV_ITEMS.filter(n => (!n.adminOnly || state.user?.role === 'Admin') && n.label.toLowerCase().includes(q.toLowerCase()));
+      res.innerHTML = items.map(i => `<button onclick="switchView('${i.id}');closeModal('cmdModal')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">${i.label}</button>`).join('');
+    }
+    document.getElementById('cmdInput').addEventListener('input', e => renderCmdResults(e.target.value));
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+      if (e.key === 'Escape') { closeModal('cmdModal'); closeModal('taskModal'); closeModal('apiModal'); }
+    });
+
+    initAuth();
+  </script>
+</body>
+</html>
