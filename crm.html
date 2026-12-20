@@ -1,774 +1,587 @@
 <!DOCTYPE html>
-<html lang="en" class="light">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IIC DMIMS — Command Centre</title>
+  <title>IIC DMIMS Command Centre</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+            navy: '#0f243e',
+            tealbrand: '#0d9488',
+            gold: '#c59b27'
           }
         }
       }
     };
   </script>
-  <style>
-    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .kanban-col.drag-over { background-color: rgba(99, 102, 241, 0.08); border-color: #6366f1; }
-    .fade-in { animation: fadeIn 0.2s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.35); border-radius: 9999px; }
-  </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased">
-
-  <!-- LOGIN OVERLAY -->
-  <div id="loginOverlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
-      <div class="bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-5 text-white flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center font-bold border border-white/25">IIC</div>
-        <div>
-          <h1 class="text-lg font-bold leading-tight">IIC DMIMS</h1>
-          <p class="text-xs text-indigo-100">Command Centre · Secure Login</p>
-        </div>
-      </div>
-      <div class="p-6 space-y-4">
-        <form id="loginForm" class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold mb-1">Email</label>
-            <input id="loginEmail" type="email" required placeholder="admin@dmims.edu"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold mb-1">Password</label>
-            <input id="loginPassword" type="password" required placeholder="••••••••"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
-          </div>
-          <p id="loginError" class="hidden text-xs text-rose-500 font-medium"></p>
-          <button id="loginBtn" type="submit"
-            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
-            Sign In with Google Sheet
-          </button>
-        </form>
-        <div class="relative flex py-1 items-center">
-          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
-          <span class="mx-3 text-[11px] text-slate-400 uppercase">Or Preview Offline</span>
-          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="enterDemo('Admin')"
-            class="py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100">
-            Demo Admin
-          </button>
-          <button onclick="enterDemo('Volunteer')"
-            class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100">
-            Demo Volunteer
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- APP SHELL -->
-  <div class="flex h-screen overflow-hidden">
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 transition-all duration-200">
-      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <div class="flex items-center gap-2.5 overflow-hidden">
-          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0">IIC</div>
-          <div class="truncate">
-            <div class="text-sm font-bold leading-tight">IIC DMIMS</div>
-            <div class="text-[11px] text-slate-500">Command Centre</div>
-          </div>
-        </div>
-      </div>
-
-      <nav id="navList" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
-
-      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-        <div class="flex items-center gap-2.5 px-2 py-1.5">
-          <div id="userAvatar" class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0">A</div>
-          <div class="min-w-0 flex-1">
-            <div id="userName" class="text-xs font-semibold truncate">AVIRAL PATHAK</div>
-            <div id="userRole" class="text-[10px] text-slate-500 truncate">Admin</div>
-          </div>
-          <button onclick="logout()" title="Sign out" class="text-xs text-rose-500 hover:underline font-medium">Exit</button>
-        </div>
-      </div>
-    </aside>
-
-    <!-- MAIN AREA -->
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-      <!-- TOP BAR -->
-      <header class="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-3 shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <h2 id="pageTitle" class="text-base font-bold truncate">Dashboard</h2>
-          <span id="syncBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Demo Mode</span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button onclick="openCmdPalette()" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
-            <span>Search...</span>
-            <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px]">Ctrl+K</kbd>
-          </button>
-          <button onclick="syncFromSheet()" title="Sync with Google Sheet" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
-            Sync
-          </button>
-          <button onclick="openApiModal()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
-            API
-          </button>
-          <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
-            Theme
-          </button>
-          <button onclick="openNewTaskModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
-            + New Task
-          </button>
-        </div>
-      </header>
-
-      <!-- VIEW CONTAINER -->
-      <main id="mainContent" class="flex-1 overflow-y-auto p-5 fade-in"></main>
-    </div>
-  </div>
-
-  <!-- NEW TASK MODAL -->
-  <div id="taskModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xl">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-sm font-bold">Create New Task</h3>
-        <button onclick="closeModal('taskModal')" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
-      </div>
-      <form id="newTaskForm" class="space-y-3">
-        <input id="tTitle" required placeholder="Task title" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-        <div class="grid grid-cols-2 gap-2">
-          <input id="tAssignee" placeholder="Assignee name" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-          <select id="tKra" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
-            <option>Innovation</option>
-            <option>Events</option>
-            <option>Outreach</option>
-            <option>Documentation</option>
-            <option>Media</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <select id="tStatus" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
-            <option>Open</option>
-            <option>In Progress</option>
-            <option>Submitted</option>
-            <option>Completed</option>
-          </select>
-          <input id="tDue" type="date" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-        </div>
-        <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add Task</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- API SETTINGS MODAL -->
-  <div id="apiModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xl space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold">Google Apps Script Endpoint</h3>
-        <button onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
-      </div>
-      <input id="apiUrlField" type="url" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono" />
-      <div class="flex gap-2">
-        <button onclick="saveApiUrl()" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save & Sync</button>
-        <button onclick="resetApiUrl()" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs">Reset Default</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- COMMAND PALETTE (Ctrl+K) -->
-  <div id="cmdModal" class="fixed inset-0 z-50 hidden items-start justify-center pt-20 bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <input id="cmdInput" placeholder="Jump to view or action..." class="w-full px-4 py-3 text-sm bg-transparent border-b border-slate-200 dark:border-slate-800 outline-none" />
-      <div id="cmdResults" class="max-h-64 overflow-y-auto p-2 space-y-1 text-sm"></div>
-    </div>
-  </div>
-
-  <!-- TOAST -->
-  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg"></div>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div id="app"></div>
 
   <script>
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzHIBLvDDF95nndhqIZ96vcwufHA1V4C4cKSFWbNGbmSznXcrfUe9iYKWRYzHMqg5n1IQ/exec';
-    function getApiUrl() {
-      return localStorage.getItem('iic_sheet_api_url') || DEFAULT_API_URL;
-    }
+    const API_URL = localStorage.getItem('iic_api_url') ||
+      'https://script.google.com/macros/s/AKfycbzHIBLvDDF95nndhqIZ96vcwufHA1V4C4cKSFWbNGbmSznXcrfUe9iYKWRYzHMqg5n1IQ/exec';
 
-    const NAV_ITEMS = [
-      { id: 'dashboard', label: 'Dashboard' },
-      { id: 'tasks', label: 'My Tasks' },
-      { id: 'pipeline', label: 'Pipeline' },
-      { id: 'collaboration', label: 'Collaboration' },
-      { id: 'events', label: 'Projects & Events' },
-      { id: 'kra', label: 'KRA Directory' },
-      { id: 'team', label: 'Team Directory' },
-      { id: 'performance', label: 'Performance' },
-      { id: 'leaderboard', label: 'Leaderboard' },
-      { id: 'notifications', label: 'Notifications' },
-      { id: 'admin', label: 'Admin Panel', adminOnly: true }
-    ];
-
-    const KRAS = [
-      { code: 'KRA-1', name: 'Innovation', lead: 'AVIRAL PATHAK', desc: 'Ideation challenges, prototyping labs, and patent support.' },
-      { code: 'KRA-2', name: 'Events', lead: 'Riya Sharma', desc: 'Hackathons, workshops, speaker sessions, and bootcamps.' },
-      { code: 'KRA-3', name: 'Outreach', lead: 'Karan Mehta', desc: 'Industry tie-ups, alumni mentorship, and campus publicity.' },
-      { code: 'KRA-4', name: 'Documentation', lead: 'Sneha Verma', desc: 'IIC portal reporting, minutes of meeting, and compliance.' },
-      { code: 'KRA-5', name: 'Media', lead: 'Aditya Joshi', desc: 'Posters, reels, photography, and social media updates.' }
-    ];
-
-    let state = {
-      view: 'dashboard',
-      user: JSON.parse(localStorage.getItem('iic_user') || 'null'),
-      live: false,
-      tasks: [
-        { id: 't1', title: 'Prepare IIC Q4 Impact Report', assignee: 'AVIRAL PATHAK', kra: 'Documentation', status: 'Open', dueDate: '2026-12-22' },
-        { id: 't2', title: 'Finalize Smart India Hackathon Pitch Deck', assignee: 'Riya Sharma', kra: 'Innovation', status: 'In Progress', dueDate: '2026-12-20' },
-        { id: 't3', title: 'Design Design-Thinking Workshop Poster', assignee: 'Aditya Joshi', kra: 'Media', status: 'Submitted', dueDate: '2026-12-19' },
-        { id: 't4', title: 'Confirm Guest Speaker for Startup Day', assignee: 'Karan Mehta', kra: 'Outreach', status: 'Completed', dueDate: '2026-12-15' }
-      ],
+    const state = {
+      view: 'home',
+      collabTab: 'chat',
+      authTab: 'login',
+      user: JSON.parse(sessionStorage.getItem('iic_session') || 'null'),
       users: [
-        { id: 'u1', name: 'AVIRAL PATHAK', email: 'admin@dmims.edu', role: 'Admin', status: 'Active', points: 240 },
-        { id: 'u2', name: 'Riya Sharma', email: 'riya@dmims.edu', role: 'Lead', status: 'Active', points: 195 },
-        { id: 'u3', name: 'Karan Mehta', email: 'karan@dmims.edu', role: 'Volunteer', status: 'Active', points: 150 },
-        { id: 'u4', name: 'Sneha Verma', email: 'sneha@dmims.edu', role: 'Volunteer', status: 'Active', points: 120 }
+        { id: 'u1', full_name: 'AVIRAL PATHAK', email: 'admin@dmims.edu', application_role: 'Admin', member_type: 'Core Committee', member_status: 'Active', kra_ids: 'KRA-1,KRA-10', birthday: '1999-05-10', phone: '919800000000', profile_completed: 'true', points: 250 },
+        { id: 'u2', full_name: 'Riya Sharma', email: 'riya@dmims.edu', application_role: 'KRA Coordinator', member_type: 'Core Committee', member_status: 'Active', kra_ids: 'KRA-2', birthday: new Date().toISOString().slice(5,10) === new Date().toISOString().slice(5,10) ? '2002-' + new Date().toISOString().slice(5,10) : '2002-08-14', phone: '919811111111', profile_completed: 'true', points: 190 }
       ],
-      events: [
-        { id: 'e1', title: 'National Startup Day Bootcamp', date: '2027-01-16', category: 'Workshop', lead: 'Riya Sharma', status: 'Upcoming' },
-        { id: 'e2', title: 'Campus Ideathon 2027', date: '2027-01-28', category: 'Competition', lead: 'AVIRAL PATHAK', status: 'Planning' },
-        { id: 'e3', title: 'IPR & Patent Filing Clinic', date: '2026-12-29', category: 'Seminar', lead: 'Sneha Verma', status: 'Confirmed' }
+      kras: [
+        { id: 'KRA-1', name: 'Start-up Coordinator', category: 'Industry' },
+        { id: 'KRA-2', name: 'Internship Coordinator', category: 'Industry' },
+        { id: 'KRA-3', name: 'IPR Coordinator', category: 'Innovation' },
+        { id: 'KRA-4', name: 'Graphics & Creative Coordinator', category: 'Creative' },
+        { id: 'KRA-5', name: 'YUKTI Coordinator', category: 'Innovation' },
+        { id: 'KRA-6', name: 'Student Lead – WISE', category: 'Community' },
+        { id: 'KRA-7', name: 'ARIIA Coordinator', category: 'Operations' },
+        { id: 'KRA-8', name: 'Alumni Coordinator', category: 'Community' },
+        { id: 'KRA-9', name: 'Social Media Coordinator', category: 'Creative' },
+        { id: 'KRA-10', name: 'Documentation & Reporting Coordinator', category: 'Operations' }
       ],
-      announcements: [
-        { id: 'a1', author: 'AVIRAL PATHAK', role: 'Admin', message: 'Welcome to the upgraded IIC DMIMS Command Centre. Please keep your assigned tasks updated in the Pipeline!', timestamp: 'Just now' }
+      tasks: [
+        { id: 'tsk_1', title: 'IIC Quarter Impact Dossier', kra_id: 'KRA-10', owner_ids: 'u1,u2', priority: 'High', status: 'In Progress', due_date: '2026-12-28', expected_output: 'PDF & annexures', acceptance_criteria: 'Verified attendance & photos' }
       ],
-      notifications: [
-        { id: 'n1', text: 'Q4 Impact Report due soon.', time: '1h ago', read: false },
-        { id: 'n2', text: 'Workshop Poster submitted for review.', time: '3h ago', read: false }
+      openTasks: [
+        { id: 'ot_1', title: 'Collect Alumni Founder Quotes', kra_id: 'KRA-8', posted_by: 'u1', claimed_by: '', status: 'Open', helpers: [] }
       ],
-      taskFilter: 'All',
-      taskSearch: '',
-      chartInstance: null
+      chat: [
+        { id: 'm1', author_name: 'AVIRAL PATHAK', message: 'Welcome to Command Centre. Tag tasks with @tsk_1.', tagged_task_id: 'tsk_1', created_at: 'Today' }
+      ],
+      polls: [
+        { id: 'p1', question: 'Next IIC pitch review slot?', options: ['4 PM IST', '6 PM IST'], votes: {} }
+      ],
+      meetings: [
+        { id: 'mt1', title: 'Weekly Core Sync', date_iso: '2026-12-23T17:00', location: 'Seminar Hall B', link: 'https://meet.google.com', attendance: {}, minutes: { notes: '', decisions: '', actions: '' }, updated_by: 'System' }
+      ],
+      notifications: [],
+      audit: [],
+      toast: ''
     };
 
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 2600);
+    function showToast(msg) {
+      state.toast = msg;
+      render();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('IIC DMIMS Command Centre', { body: msg });
+      }
+      setTimeout(() => { state.toast = ''; render(); }, 3200);
     }
 
-    function toggleTheme() {
-      document.documentElement.classList.toggle('dark');
-      localStorage.setItem('iic_theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-      if (state.view === 'performance') renderPerformanceChart();
-    }
-    if (localStorage.getItem('iic_theme') === 'dark') document.documentElement.classList.add('dark');
-
-    function openModal(id) {
-      const el = document.getElementById(id);
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-    }
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-    }
-    function openNewTaskModal() { openModal('taskModal'); }
-    function openApiModal() {
-      document.getElementById('apiUrlField').value = getApiUrl();
-      openModal('apiModal');
-    }
-    function saveApiUrl() {
-      const v = document.getElementById('apiUrlField').value.trim();
-      if (v) localStorage.setItem('iic_sheet_api_url', v);
-      closeModal('apiModal');
-      syncFromSheet();
-    }
-    function resetApiUrl() {
-      localStorage.removeItem('iic_sheet_api_url');
-      document.getElementById('apiUrlField').value = DEFAULT_API_URL;
-      toast('Reset to default URL');
-    }
-
-    async function apiPost(payload) {
-      const res = await fetch(getApiUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
-      return res.json();
-    }
-
-    async function syncFromSheet() {
-      const badge = document.getElementById('syncBadge');
+    async function postApi(payload) {
       try {
-        const res = await fetch(`${getApiUrl()}?action=getDashboard`);
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      } catch {
+        return { success: false, offline: true };
+      }
+    }
+
+    async function bootstrapFromSheet() {
+      try {
+        const res = await fetch(`${API_URL}?action=bootstrap`);
         const data = await res.json();
-        if (data && data.success) {
-          if (Array.isArray(data.tasks) && data.tasks.length) state.tasks = data.tasks;
-          if (Array.isArray(data.users) && data.users.length) state.users = data.users;
-          if (Array.isArray(data.events) && data.events.length) state.events = data.events;
-          if (Array.isArray(data.announcements) && data.announcements.length) state.announcements = data.announcements;
-          state.live = true;
-          badge.textContent = 'Sheet Live';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
-          toast('Synced with Google Sheet');
-          renderView();
+        if (data.success) {
+          if (data.users?.length) state.users = data.users;
+          if (data.kras?.length) state.kras = data.kras;
+          if (data.tasks?.length) state.tasks = data.tasks;
+          if (data.openTasks?.length) state.openTasks = data.openTasks;
+          if (data.chat?.length) state.chat = data.chat;
+          if (data.meetings?.length) state.meetings = data.meetings.map(m => ({ ...m, attendance: JSON.parse(m.attendees_json || '{}'), minutes: JSON.parse(m.minutes_json || '{"notes":"","decisions":"","actions":""}') }));
+          if (data.polls?.length) state.polls = data.polls.map(p => ({ ...p, options: JSON.parse(p.options_json || '[]'), votes: JSON.parse(p.votes_json || '{}') }));
+          if (data.notifications?.length) state.notifications = data.notifications;
+          if (data.audit?.length) state.audit = data.audit;
+          render();
         }
-      } catch (e) {
-        state.live = false;
-        badge.textContent = 'Demo Mode';
-        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300';
-        toast('Using offline demo data');
-      }
+      } catch {}
     }
 
-    function initAuth() {
-      const overlay = document.getElementById('loginOverlay');
-      if (state.user) {
-        overlay.classList.add('hidden');
-        document.getElementById('userName').textContent = state.user.name || state.user.email;
-        document.getElementById('userRole').textContent = state.user.role || 'Volunteer';
-        document.getElementById('userAvatar').textContent = (state.user.name || 'A')[0].toUpperCase();
-        renderNav();
-        renderView();
-        syncFromSheet();
-      } else {
-        overlay.classList.remove('hidden');
-      }
+    function waLink(user, taskTitle) {
+      const phone = (user?.phone || '919800000000').replace(/\D/g, '');
+      const text = encodeURIComponent(`IIC DMIMS Reminder: ${taskTitle || 'Please update your assigned KRA task in Command Centre.'}`);
+      return `https://wa.me/${phone}?text=${text}`;
     }
 
-    function enterDemo(role) {
-      state.user = { id: 'demo', name: role === 'Admin' ? 'AVIRAL PATHAK' : 'Volunteer Demo', email: role === 'Admin' ? 'admin@dmims.edu' : 'user@dmims.edu', role };
-      localStorage.setItem('iic_user', JSON.stringify(state.user));
-      initAuth();
+    function gcalLink(title, startIso, details) {
+      const clean = (startIso || '20261223T170000').replace(/[-:]/g, '').slice(0, 15);
+      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${clean}/${clean}&details=${encodeURIComponent(details || '')}`;
+    }
+
+    function todaysBirthdays() {
+      const md = new Date().toISOString().slice(5, 10);
+      return state.users.filter(u => String(u.birthday || '').slice(5, 10) === md && u.member_status === 'Active');
+    }
+
+    function setSession(user) {
+      state.user = user;
+      sessionStorage.setItem('iic_session', JSON.stringify(user));
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      state.view = String(user.profile_completed) === 'true' || user.application_role === 'Admin' ? 'dashboard' : 'profile_setup';
+      bootstrapFromSheet();
+      render();
     }
 
     function logout() {
-      localStorage.removeItem('iic_user');
       state.user = null;
-      initAuth();
+      sessionStorage.removeItem('iic_session');
+      state.view = 'home'; // Always return to login gate on Home/logout
+      render();
     }
 
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const err = document.getElementById('loginError');
-      err.classList.add('hidden');
-      const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPassword').value;
-      try {
-        const data = await apiPost({ action: 'login', email, password });
-        if (!data.success) throw new Error(data.error || 'Invalid credentials');
-        state.user = data.user;
-        localStorage.setItem('iic_user', JSON.stringify(data.user));
-        initAuth();
-      } catch (ex) {
-        err.textContent = ex.message || 'Login failed. Try Demo Admin to preview.';
-        err.classList.remove('hidden');
-      }
-    });
-
-    function renderNav() {
-      const nav = document.getElementById('navList');
-      const isAdmin = state.user && state.user.role === 'Admin';
-      nav.innerHTML = NAV_ITEMS.filter(i => !i.adminOnly || isAdmin).map(item => `
-        <button onclick="switchView('${item.id}')"
-          class="w-full text-left px-3 py-2 rounded-xl font-medium transition ${state.view === item.id
-            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}">
-          ${item.label}
-        </button>
-      `).join('');
-    }
-
-    function switchView(id) {
-      state.view = id;
-      const item = NAV_ITEMS.find(n => n.id === id);
-      document.getElementById('pageTitle').textContent = item ? item.label : 'Dashboard';
-      renderNav();
-      renderView();
-    }
-
-    function getStats() {
-      const today = new Date().toISOString().slice(0, 10);
-      return {
-        open: state.tasks.filter(t => t.status === 'Open').length,
-        dueToday: state.tasks.filter(t => t.dueDate === today && t.status !== 'Completed').length,
-        overdue: state.tasks.filter(t => t.dueDate && t.dueDate < today && t.status !== 'Completed').length,
-        submitted: state.tasks.filter(t => t.status === 'Submitted' || t.status === 'Completed').length
-      };
-    }
-
-    function statusBadge(s) {
-      const map = {
-        'Open': 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-        'In Progress': 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-        'Submitted': 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-        'Completed': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-      };
-      return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${map[s] || map['Open']}">${s}</span>`;
-    }
-
-    function renderView() {
-      const el = document.getElementById('mainContent');
-      const v = state.view;
-      if (v === 'dashboard') {
-        const st = getStats();
-        el.innerHTML = `
-          <div class="mb-5">
-            <h1 class="text-xl font-bold">Welcome, ${(state.user?.name || 'AVIRAL').split(' ')[0]}</h1>
-            <p class="text-xs text-slate-500">Your IIC DMIMS command centre at a glance.</p>
-          </div>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            ${[
-              ['My Open Tasks', st.open, 'text-indigo-600'],
-              ['Due Today', st.dueToday, 'text-amber-600'],
-              ['Overdue', st.overdue, 'text-rose-600'],
-              ['Submitted / Done', st.submitted, 'text-emerald-600']
-            ].map(([label, val, color]) => `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div class="text-xs text-slate-500 font-medium">${label}</div>
-                <div class="text-2xl font-bold mt-1 ${color}">${val}</div>
-              </div>
-            `).join('')}
-          </div>
-          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold">Recent Tasks</h3>
-              <button onclick="switchView('tasks')" class="text-xs text-indigo-600 font-semibold hover:underline">View all</button>
+    function renderAuthScreen() {
+      return `
+        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy via-slate-900 to-tealbrand">
+          <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+            <div class="bg-navy text-white p-6">
+              <div class="text-xs uppercase tracking-widest text-gold font-semibold">Innovation • Entrepreneurship • Leadership</div>
+              <h1 class="text-2xl font-bold mt-1">IIC DMIMS Command Centre</h1>
+              <p class="text-xs text-slate-300 mt-1">One Council. One Dashboard. Every Task Tracked. Every Contribution Visible.</p>
             </div>
-            <div class="divide-y divide-slate-100 dark:divide-slate-800">
-              ${state.tasks.slice(0, 5).map(t => `
-                <div class="py-2.5 flex items-center justify-between gap-3 text-sm">
-                  <div class="min-w-0">
-                    <div class="font-medium truncate">${t.title}</div>
-                    <div class="text-xs text-slate-500">${t.kra} · ${t.assignee || 'Unassigned'} · Due ${t.dueDate || 'TBD'}</div>
-                  </div>
-                  ${statusBadge(t.status)}
-                </div>
-              `).join('') || '<p class="text-xs text-slate-500 py-4">No tasks assigned yet.</p>'}
+            <div class="p-6 space-y-4">
+              <div class="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <button onclick="state.authTab='login';render()" class="flex-1 py-2 rounded-lg ${state.authTab==='login'?'bg-white text-navy shadow':'text-slate-500'}">Login</button>
+                <button onclick="state.authTab='register';render()" class="flex-1 py-2 rounded-lg ${state.authTab==='register'?'bg-white text-navy shadow':'text-slate-500'}">Register (Volunteer)</button>
+              </div>
+              ${state.authTab === 'login' ? `
+                <form onsubmit="handleLogin(event)" class="space-y-3">
+                  <input id="authEmail" type="email" required placeholder="Institutional Email" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                  <input id="authPass" type="password" required placeholder="Password" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                  <button class="w-full py-2.5 rounded-xl bg-navy text-white font-semibold text-sm hover:opacity-95">Sign In</button>
+                </form>
+                <button onclick="setSession(state.users[0])" class="w-full py-2 rounded-xl border border-gold/50 text-navy text-xs font-semibold hover:bg-amber-50">
+                  Quick Demo Sign-In (Admin)
+                </button>
+              ` : `
+                <form onsubmit="handleRegister(event)" class="space-y-3">
+                  <input id="regName" required placeholder="Full Name" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                  <input id="regEmail" type="email" required placeholder="Institutional Email" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                  <input id="regPass" type="password" required placeholder="Create Password" class="w-full px-3 py-2.5 rounded-xl border text-sm" />
+                  <p class="text-[11px] text-slate-500">All new accounts register as <strong>Volunteer</strong> first; Admin assigns roles & KRAs.</p>
+                  <button class="w-full py-2.5 rounded-xl bg-tealbrand text-white font-semibold text-sm">Register & Continue to Profile Setup</button>
+                </form>
+              `}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPass').value;
+      const res = await postApi({ action: 'login', email, password });
+      if (res.success && res.user) return setSession(res.user);
+      const local = state.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (local) return setSession(local);
+      showToast(res.error || 'Invalid credentials');
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const full_name = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPass').value;
+      const res = await postApi({ action: 'register', full_name, email, password });
+      const user = res.user || { id: 'u_' + Date.now(), full_name, email, application_role: 'Volunteer', member_status: 'Active', kra_ids: '', profile_completed: 'false', points: 0 };
+      if (!res.user) state.users.push(user);
+      setSession(user);
+      showToast('Registered as Volunteer. Complete your profile setup.');
+    }
+
+    function renderProfileSetup() {
+      const u = state.user;
+      return `
+        <div class="max-w-2xl mx-auto bg-white rounded-2xl border p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <div><h2 class="text-xl font-bold text-navy">Complete Member Profile</h2><p class="text-xs text-slate-500">Required onboarding task before full council access.</p></div>
+            <button onclick="logout()" class="text-xs text-rose-600 font-semibold">Logout</button>
+          </div>
+          <form onsubmit="saveProfile(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input id="pName" value="${u.full_name || ''}" required placeholder="Full Name" class="px-3 py-2 rounded-xl border text-sm" />
+            <input id="pBday" type="date" value="${u.birthday || ''}" required class="px-3 py-2 rounded-xl border text-sm" />
+            <input id="pPhone" value="${u.phone || ''}" placeholder="WhatsApp Number (e.g. 9198...)" class="px-3 py-2 rounded-xl border text-sm" />
+            <input id="pSkills" value="${u.skills || ''}" placeholder="Skills (Design, AI, Outreach)" class="px-3 py-2 rounded-xl border text-sm" />
+            <input id="pLinkedin" placeholder="LinkedIn URL" class="px-3 py-2 rounded-xl border text-sm" />
+            <input id="pGithub" placeholder="GitHub / Portfolio URL" class="px-3 py-2 rounded-xl border text-sm" />
+            <textarea id="pBio" rows="2" placeholder="Short bio" class="md:col-span-2 px-3 py-2 rounded-xl border text-sm">${u.bio || ''}</textarea>
+            <button class="md:col-span-2 py-2.5 rounded-xl bg-navy text-white font-semibold text-sm">Save Profile & Enter Command Centre</button>
+          </form>
+        </div>`;
+    }
+
+    async function saveProfile(e) {
+      e.preventDefault();
+      const payload = {
+        action: 'completeProfile',
+        user_id: state.user.id,
+        full_name: document.getElementById('pName').value.trim(),
+        birthday: document.getElementById('pBday').value,
+        phone: document.getElementById('pPhone').value.trim(),
+        skills: document.getElementById('pSkills').value.trim(),
+        bio: document.getElementById('pBio').value.trim(),
+        social_links: { linkedin: document.getElementById('pLinkedin').value.trim(), github: document.getElementById('pGithub').value.trim() }
+      };
+      await postApi(payload);
+      state.user = { ...state.user, ...payload, profile_completed: 'true' };
+      sessionStorage.setItem('iic_session', JSON.stringify(state.user));
+      state.view = 'dashboard';
+      showToast('Profile completed!');
+      render();
+    }
+
+    function renderShell() {
+      const isAdmin = state.user.application_role === 'Admin';
+      const bdays = todaysBirthdays();
+      const nav = [
+        ['home', 'Home (Login Gate)'],
+        ['dashboard', 'Dashboard'],
+        ['tasks', 'Tasks & Multi-Assign'],
+        ['pipeline', 'Pipeline (All Roles)'],
+        ['collab', 'Collaboration Hub'],
+        ['team', 'Team & Admin Access'],
+        ['leaderboard', 'Leaderboard'],
+        ['notifications', `Notifications (${state.notifications.length})`]
+      ];
+
+      return `
+        <div class="min-h-screen flex flex-col md:flex-row">
+          <aside class="w-full md:w-64 bg-navy text-white p-4 flex md:flex-col justify-between gap-3">
+            <div>
+              <div class="border-b border-white/15 pb-3 mb-3">
+                <div class="text-xs text-gold font-semibold">IIC DMIMS</div>
+                <div class="font-bold text-base">Command Centre</div>
+                <div class="text-[11px] text-slate-300 mt-1">${state.user.full_name} · ${state.user.application_role}</div>
+              </div>
+              <nav class="flex md:flex-col gap-1 overflow-x-auto">
+                ${nav.map(([id, label]) => `
+                  <button onclick="state.view='${id}';render()" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap ${state.view===id?'bg-tealbrand text-white':'text-slate-200 hover:bg-white/10'}">${label}</button>
+                `).join('')}
+              </nav>
+            </div>
+            <div class="flex md:flex-col gap-2">
+              <button onclick="runRecurring()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium">Run Recurring Engine</button>
+              <button onclick="logout()" class="px-3 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-xs font-semibold">Sign Out</button>
+            </div>
+          </aside>
+
+          <main class="flex-1 p-4 md:p-6 pb-20 md:pb-6 space-y-4">
+            ${bdays.length ? `<div class="p-3 rounded-xl bg-amber-50 border border-gold text-navy text-xs font-semibold">Today is Birthday: ${bdays.map(b => b.full_name).join(', ')} — send wishes!</div>` : ''}
+            ${renderMainView(isAdmin)}
+          </main>
+        </div>
+
+        <div class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t flex justify-around py-2 text-[11px] font-semibold text-navy">
+          <button onclick="state.view='home';render()">Home</button>
+          <button onclick="state.view='dashboard';render()">Board</button>
+          <button onclick="state.view='tasks';render()">Tasks</button>
+          <button onclick="state.view='pipeline';render()">Pipeline</button>
+          <button onclick="state.view='collab';render()">Collab</button>
+        </div>`;
+    }
+
+    function renderMainView(isAdmin) {
+      if (state.view === 'profile_setup') return renderProfileSetup();
+      if (state.view === 'dashboard') {
+        return `
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            ${[['Total Tasks', state.tasks.length], ['Open Tasks', state.openTasks.length], ['Active Members', state.users.filter(u=>u.member_status==='Active').length], ['Meetings', state.meetings.length]].map(([k,v]) => `
+              <div class="bg-white rounded-2xl border p-4"><div class="text-xs text-slate-500">${k}</div><div class="text-2xl font-bold text-navy mt-1">${v}</div></div>
+            `).join('')}
+          </div>`;
+      }
+      if (state.view === 'tasks') {
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <form onsubmit="createMultiTask(event)" class="bg-white rounded-2xl border p-4 space-y-2.5 h-fit">
+              <h3 class="font-bold text-navy text-sm">Create & Multi-Assign Task</h3>
+              <input id="tkTitle" required placeholder="Task title" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <select id="tkKra" class="w-full px-3 py-2 rounded-xl border text-xs">${state.kras.map(k=>`<option value="${k.id}">${k.id} - ${k.name}</option>`).join('')}</select>
+              <label class="block text-[11px] font-semibold text-slate-600">Primary Owners (select multiple)</label>
+              <select id="tkOwners" multiple class="w-full px-2 py-1.5 rounded-xl border text-xs h-24">${state.users.map(u=>`<option value="${u.id}">${u.full_name}</option>`).join('')}</select>
+              <input id="tkDue" type="date" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <input id="tkOut" required placeholder="Expected output" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <input id="tkAcc" required placeholder="Acceptance criteria" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <label class="flex items-center gap-2 text-xs"><input id="tkEmail" type="checkbox" checked /> Email assignees & reminder</label>
+              <button class="w-full py-2 rounded-xl bg-navy text-white text-xs font-semibold">Assign Task</button>
+            </form>
+            <div class="lg:col-span-2 space-y-2.5">
+              ${state.tasks.map(t => {
+                const ownerObjs = state.users.filter(u => String(t.owner_ids).split(',').includes(u.id));
+                return `
+                  <div class="bg-white rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div class="font-bold text-sm text-navy">${t.title}</div>
+                      <div class="text-xs text-slate-500">${t.kra_id} · Due ${t.due_date || 'TBD'} · Owners: ${ownerObjs.map(o=>o.full_name).join(', ') || t.owner_ids}</div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                      <a href="${waLink(ownerObjs[0], t.title)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white">WhatsApp</a>
+                      <a href="${gcalLink(t.title, t.due_date, t.expected_output)}" target="_blank" class="px-2.5 py-1 rounded-lg border">Calendar</a>
+                      ${isAdmin ? `<button onclick="reviewTask('${t.id}','Approved')" class="px-2.5 py-1 rounded-lg bg-tealbrand text-white">Approve</button>` : ''}
+                    </div>
+                  </div>`;
+              }).join('')}
             </div>
           </div>`;
-      } else if (v === 'tasks') {
-        const filtered = state.tasks.filter(t =>
-          (state.taskFilter === 'All' || t.status === state.taskFilter) &&
-          (!state.taskSearch || t.title.toLowerCase().includes(state.taskSearch.toLowerCase()))
-        );
-        el.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div class="flex items-center gap-2">
-              <input value="${state.taskSearch}" oninput="state.taskSearch=this.value;renderView()" placeholder="Search tasks..."
-                class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
-              <select onchange="state.taskFilter=this.value;renderView()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
-                ${['All','Open','In Progress','Submitted','Completed'].map(s => `<option ${state.taskFilter===s?'selected':''}>${s}</option>`).join('')}
-              </select>
+      }
+      if (state.view === 'pipeline') {
+        const stages = ['Assigned','In Progress','Submitted for Review','Changes Requested','Approved','Closed'];
+        return `<div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">${stages.map(st => `
+          <div class="bg-slate-100 rounded-2xl p-3 space-y-2">
+            <div class="text-[11px] font-bold text-navy uppercase">${st}</div>
+            ${state.tasks.filter(t => t.status === st).map(t => `
+              <div class="bg-white rounded-xl p-2.5 border text-xs space-y-1">
+                <div class="font-semibold">${t.title}</div>
+                <select onchange="reviewTask('${t.id}', this.value)" class="w-full border rounded px-1 py-0.5 text-[11px]">
+                  ${stages.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </div>
+            `).join('')}
+          </div>`).join('')}</div>`;
+      }
+      if (state.view === 'collab') {
+        return `
+          <div class="space-y-4">
+            <div class="flex gap-2 flex-wrap">
+              ${[['chat','Team Chat'],['open','Open Tasks'],['polls','Polls & Votes'],['meetings','Meetings, Attendance & MoM']].map(([id,lbl])=>`
+                <button onclick="state.collabTab='${id}';render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${state.collabTab===id?'bg-navy text-white':'bg-white border'}">${lbl}</button>
+              `).join('')}
             </div>
-            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Export CSV</button>
-          </div>
-          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 dark:bg-slate-800/50 text-slate-500">
-                <tr><th class="p-3">Task</th><th class="p-3">KRA</th><th class="p-3">Assignee</th><th class="p-3">Due</th><th class="p-3">Status</th><th class="p-3 text-right">Action</th></tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                ${filtered.map(t => `
+            ${state.collabTab === 'chat' ? `
+              <div class="bg-white rounded-2xl border p-4 space-y-3">
+                <div class="space-y-2 max-h-72 overflow-y-auto">
+                  ${state.chat.map(m => `<div class="p-2.5 rounded-xl bg-slate-50 text-xs"><strong>${m.author_name}:</strong> ${m.message} ${m.tagged_task_id ? `<span class="text-tealbrand font-semibold">#${m.tagged_task_id}</span>` : ''}</div>`).join('')}
+                </div>
+                <form onsubmit="sendChat(event)" class="flex gap-2">
+                  <input id="chatMsg" required placeholder="Type message..." class="flex-1 px-3 py-2 rounded-xl border text-xs" />
+                  <select id="chatTag" class="px-2 py-2 rounded-xl border text-xs"><option value="">Tag task</option>${state.tasks.map(t=>`<option value="${t.id}">${t.title}</option>`).join('')}</select>
+                  <button class="px-4 py-2 rounded-xl bg-tealbrand text-white text-xs font-semibold">Send</button>
+                </form>
+              </div>` : ''}
+            ${state.collabTab === 'open' ? `
+              <div class="space-y-3">
+                <form onsubmit="addOpenTask(event)" class="bg-white rounded-2xl border p-3 flex gap-2">
+                  <input id="otTitle" required placeholder="Post an open task for anyone to claim..." class="flex-1 px-3 py-2 rounded-xl border text-xs" />
+                  <button class="px-4 py-2 rounded-xl bg-navy text-white text-xs font-semibold">Post</button>
+                </form>
+                ${state.openTasks.map(o => `
+                  <div class="bg-white rounded-2xl border p-4 flex items-center justify-between text-xs">
+                    <div><div class="font-bold">${o.title}</div><div class="text-slate-500">Status: ${o.status}</div></div>
+                    <div class="flex gap-2">
+                      <button onclick="claimOpen('${o.id}','claim')" class="px-3 py-1.5 rounded-lg bg-tealbrand text-white">Claim</button>
+                      <button onclick="claimOpen('${o.id}','help')" class="px-3 py-1.5 rounded-lg border">Ask to Help</button>
+                    </div>
+                  </div>`).join('')}
+              </div>` : ''}
+            ${state.collabTab === 'polls' ? `
+              <div class="space-y-3">
+                <form onsubmit="addPoll(event)" class="bg-white rounded-2xl border p-3 grid grid-cols-1 md:grid-cols-3 gap-2">
+                  <input id="pollQ" required placeholder="Poll question" class="px-3 py-2 rounded-xl border text-xs" />
+                  <input id="pollOpts" required placeholder="Options (comma separated)" class="px-3 py-2 rounded-xl border text-xs" />
+                  <button class="py-2 rounded-xl bg-navy text-white text-xs font-semibold">Create Poll</button>
+                </form>
+                ${state.polls.map(p => `
+                  <div class="bg-white rounded-2xl border p-4 space-y-2">
+                    <div class="font-bold text-sm">${p.question}</div>
+                    ${(p.options || []).map(opt => {
+                      const votes = Object.values(p.votes || {}).filter(v => v === opt).length;
+                      return `<button onclick="votePoll('${p.id}','${opt}')" class="w-full text-left px-3 py-2 rounded-xl border text-xs flex justify-between hover:bg-slate-50"><span>${opt}</span><strong>${votes} votes</strong></button>`;
+                    }).join('')}
+                  </div>`).join('')}
+              </div>` : ''}
+            ${state.collabTab === 'meetings' ? `
+              <div class="space-y-3">
+                <form onsubmit="addMeeting(event)" class="bg-white rounded-2xl border p-3 grid grid-cols-1 md:grid-cols-4 gap-2">
+                  <input id="mtgTitle" required placeholder="Meeting title" class="px-3 py-2 rounded-xl border text-xs" />
+                  <input id="mtgDate" type="datetime-local" required class="px-3 py-2 rounded-xl border text-xs" />
+                  <input id="mtgLoc" placeholder="Venue / Meet link" class="px-3 py-2 rounded-xl border text-xs" />
+                  <button class="py-2 rounded-xl bg-navy text-white text-xs font-semibold">Schedule Meeting</button>
+                </form>
+                ${state.meetings.map(m => `
+                  <div class="bg-white rounded-2xl border p-4 space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                      <div><div class="font-bold text-navy">${m.title}</div><div class="text-xs text-slate-500">${m.date_iso} · ${m.location || ''} · Last MoM by ${m.updated_by || 'Host'}</div></div>
+                      <a href="${gcalLink(m.title, m.date_iso, m.location)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-tealbrand text-white text-xs font-semibold">Add to Google Calendar</a>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div class="border rounded-xl p-3 space-y-1.5">
+                        <div class="font-bold">Attendance</div>
+                        ${state.users.map(u => `
+                          <div class="flex justify-between items-center">
+                            <span>${u.full_name}</span>
+                            <select onchange="setAttendance('${m.id}','${u.id}',this.value)" class="border rounded px-1.5 py-0.5">
+                              ${['Present','Late','Absent'].map(st => `<option ${m.attendance?.[u.id]===st?'selected':''}>${st}</option>`).join('')}
+                            </select>
+                          </div>`).join('')}
+                      </div>
+                      <div class="border rounded-xl p-3 space-y-1.5">
+                        <div class="font-bold">Minutes of Meeting (MoM)</div>
+                        <textarea id="mom_${m.id}" rows="3" placeholder="Notes, decisions, action items..." class="w-full border rounded-lg p-2">${m.minutes?.notes || ''}</textarea>
+                        <button onclick="saveMom('${m.id}')" class="px-3 py-1.5 rounded-lg bg-navy text-white font-semibold">Save Minutes</button>
+                      </div>
+                    </div>
+                  </div>`).join('')}
+              </div>` : ''}
+          </div>`;
+      }
+      if (state.view === 'team') {
+        return `
+          <div class="bg-white rounded-2xl border overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">Member</th><th class="p-3">Birthday</th><th class="p-3">Role</th><th class="p-3">Status</th><th class="p-3">KRAs</th><th class="p-3">WhatsApp</th></tr></thead>
+              <tbody class="divide-y">
+                ${state.users.map(u => `
                   <tr>
-                    <td class="p-3 font-medium">${t.title}</td>
-                    <td class="p-3">${t.kra}</td>
-                    <td class="p-3">${t.assignee || '-'}</td>
-                    <td class="p-3">${t.dueDate || '-'}</td>
+                    <td class="p-3 font-semibold">${u.full_name}<div class="text-slate-400 font-normal">${u.email}</div></td>
+                    <td class="p-3">${u.birthday || '-'}</td>
                     <td class="p-3">
-                      <select onchange="updateTaskStatus('${t.id}', this.value)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs">
-                        ${['Open','In Progress','Submitted','Completed'].map(s => `<option ${t.status===s?'selected':''}>${s}</option>`).join('')}
-                      </select>
+                      ${isAdmin ? `<select onchange="adminUpdateUser('${u.id}','application_role',this.value)" class="border rounded px-2 py-1">${['Volunteer','KRA Coordinator','IIC Convenor','Admin'].map(r=>`<option ${u.application_role===r?'selected':''}>${r}</option>`).join('')}</select>` : u.application_role}
                     </td>
-                    <td class="p-3 text-right">
-                      ${state.user?.role === 'Admin' ? `<button onclick="deleteTask('${t.id}')" class="text-rose-500 hover:underline font-medium">Delete</button>` : '—'}
+                    <td class="p-3">
+                      ${isAdmin ? `<select onchange="adminUpdateUser('${u.id}','member_status',this.value)" class="border rounded px-2 py-1">${['Active','Paused','Inactive'].map(s=>`<option ${u.member_status===s?'selected':''}>${s}</option>`).join('')}</select>` : u.member_status}
                     </td>
-                  </tr>
-                `).join('')}
+                    <td class="p-3">${isAdmin ? `<input value="${u.kra_ids||''}" onchange="adminUpdateUser('${u.id}','kra_ids',this.value)" class="border rounded px-2 py-1 w-28" />` : (u.kra_ids||'-')}</td>
+                    <td class="p-3"><a href="${waLink(u, 'IIC DMIMS Check-in')}" target="_blank" class="text-emerald-700 font-semibold underline">Message</a></td>
+                  </tr>`).join('')}
               </tbody>
             </table>
           </div>`;
-      } else if (v === 'pipeline') {
-        const cols = ['Open', 'In Progress', 'Submitted', 'Completed'];
-        el.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            ${cols.map(col => `
-              <div class="kanban-col bg-slate-100/70 dark:bg-slate-900/60 rounded-2xl p-3 border-2 border-dashed border-transparent min-h-[320px]"
-                   ondragover="event.preventDefault();this.classList.add('drag-over')"
-                   ondragleave="this.classList.remove('drag-over')"
-                   ondrop="onDropTask(event,'${col}');this.classList.remove('drag-over')">
-                <div class="flex items-center justify-between mb-3 px-1">
-                  <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">${col}</span>
-                  <span class="text-xs font-semibold text-slate-500">${state.tasks.filter(t => t.status === col).length}</span>
-                </div>
-                <div class="space-y-2.5">
-                  ${state.tasks.filter(t => t.status === col).map(t => `
-                    <div draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${t.id}')"
-                         class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-grab active:cursor-grabbing">
-                      <div class="text-xs font-semibold mb-1">${t.title}</div>
-                      <div class="text-[11px] text-slate-500 flex justify-between"><span>${t.kra}</span><span>${t.dueDate || ''}</span></div>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'collaboration') {
-        el.innerHTML = `
-          <div class="max-w-2xl space-y-4">
-            <form onsubmit="postAnnouncement(event)" class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-              <textarea id="annInput" required rows="2" placeholder="Share an update with IIC DMIMS..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm outline-none"></textarea>
-              <button class="px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Post Update</button>
-            </form>
-            ${state.announcements.map(a => `
-              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-                <div class="flex items-center justify-between text-xs mb-1.5">
-                  <span class="font-bold">${a.author} <span class="text-indigo-500 font-normal">(${a.role})</span></span>
-                  <span class="text-slate-400">${a.timestamp}</span>
-                </div>
-                <p class="text-sm text-slate-700 dark:text-slate-300">${a.message}</p>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'events') {
-        el.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            ${state.events.map(e => `
-              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-                <span class="text-[10px] font-bold uppercase text-indigo-600">${e.category}</span>
-                <h3 class="font-bold text-sm mt-1">${e.title}</h3>
-                <p class="text-xs text-slate-500 mt-2">Date: ${e.date} · Lead: ${e.lead}</p>
-                <div class="mt-3">${statusBadge(e.status)}</div>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'kra') {
-        el.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${KRAS.map(k => `
-              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-                <div class="text-xs font-bold text-indigo-600">${k.code}</div>
-                <h3 class="font-bold text-sm mt-0.5">${k.name}</h3>
-                <p class="text-xs text-slate-500 mt-1">${k.desc}</p>
-                <div class="text-xs font-medium mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">Lead: ${k.lead}</div>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'team') {
-        el.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${state.users.map(u => `
-              <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold flex items-center justify-center">${(u.name||'U')[0]}</div>
-                <div class="min-w-0">
-                  <div class="font-bold text-sm truncate">${u.name}</div>
-                  <div class="text-xs text-slate-500 truncate">${u.role} · ${u.status || 'Active'}</div>
-                </div>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'performance') {
-        el.innerHTML = `
-          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl">
-            <h3 class="text-sm font-bold mb-3">Task Distribution by Status</h3>
-            <canvas id="perfChart" height="120"></canvas>
-          </div>`;
-        setTimeout(renderPerformanceChart, 30);
-      } else if (v === 'leaderboard') {
-        const sorted = [...state.users].sort((a,b) => (b.points||0) - (a.points||0));
-        el.innerHTML = `
-          <div class="max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-            ${sorted.map((u, idx) => `
-              <div class="p-3.5 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                  <span class="w-6 text-center font-bold text-sm text-indigo-600">#${idx+1}</span>
-                  <div><div class="text-sm font-semibold">${u.name}</div><div class="text-[11px] text-slate-500">${u.role}</div></div>
-                </div>
-                <span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold">${u.points || 0} pts</span>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'notifications') {
-        el.innerHTML = `
-          <div class="max-w-xl space-y-2">
-            ${state.notifications.map(n => `
-              <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between text-xs">
-                <span>${n.text}</span><span class="text-slate-400">${n.time}</span>
-              </div>
-            `).join('')}
-          </div>`;
-      } else if (v === 'admin') {
-        el.innerHTML = `
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <form onsubmit="adminAddUser(event)" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 h-fit">
-              <h3 class="text-sm font-bold">Add Member to Google Sheet</h3>
-              <input id="admName" required placeholder="Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-              <input id="admEmail" type="email" required placeholder="Email" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-              <input id="admPass" required placeholder="Temp Password" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-              <select id="admRole" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
-                <option>Volunteer</option><option>Lead</option><option>Admin</option>
-              </select>
-              <button class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Add Member</button>
-            </form>
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
-              <h3 class="text-sm font-bold mb-3">Manage Access</h3>
-              <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                ${state.users.map(u => `
-                  <div class="py-2.5 flex items-center justify-between gap-2">
-                    <div><div class="font-semibold">${u.name}</div><div class="text-slate-500">${u.email}</div></div>
-                    <select onchange="adminChangeRole('${u.id}', this.value)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent">
-                      ${['Volunteer','Lead','Admin'].map(r => `<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
-                    </select>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          </div>`;
       }
+      if (state.view === 'leaderboard') {
+        const sorted = [...state.users].sort((a,b) => (b.points||0) - (a.points||0));
+        return `<div class="bg-white rounded-2xl border divide-y">${sorted.map((u,i)=>`<div class="p-3.5 flex justify-between text-sm"><span><strong>#${i+1}</strong> ${u.full_name} <span class="text-xs text-slate-500">(${u.application_role})</span></span><span class="font-bold text-gold">${u.points||0} pts</span></div>`).join('')}</div>`;
+      }
+      return `<div class="bg-white rounded-2xl border p-4 space-y-2 text-xs">${state.notifications.length ? state.notifications.map(n=>`<div class="p-2.5 rounded-xl bg-slate-50"><strong>${n.title}:</strong> ${n.message}</div>`).join('') : 'No notifications yet.'}</div>`;
     }
 
-    function renderPerformanceChart() {
-      const ctx = document.getElementById('perfChart');
-      if (!ctx) return;
-      if (state.chartInstance) state.chartInstance.destroy();
-      const counts = ['Open','In Progress','Submitted','Completed'].map(s => state.tasks.filter(t => t.status === s).length);
-      state.chartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: ['Open','In Progress','Submitted','Completed'],
-          datasets: [{ label: 'Tasks', data: counts, backgroundColor: ['#94a3b8','#3b82f6','#f59e0b','#10b981'], borderRadius: 8 }]
-        },
-        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-      });
-    }
-
-    document.getElementById('newTaskForm').addEventListener('submit', async (e) => {
+    async function createMultiTask(e) {
       e.preventDefault();
+      const ownerIds = Array.from(document.getElementById('tkOwners').selectedOptions).map(o => o.value);
       const task = {
-        id: 't' + Date.now(),
-        title: document.getElementById('tTitle').value.trim(),
-        assignee: document.getElementById('tAssignee').value.trim() || state.user?.name || '',
-        kra: document.getElementById('tKra').value,
-        status: document.getElementById('tStatus').value,
-        dueDate: document.getElementById('tDue').value
+        id: 'tsk_' + Date.now(),
+        title: document.getElementById('tkTitle').value.trim(),
+        kra_id: document.getElementById('tkKra').value,
+        owner_ids: (ownerIds.length ? ownerIds : [state.user.id]).join(','),
+        due_date: document.getElementById('tkDue').value,
+        expected_output: document.getElementById('tkOut').value.trim(),
+        acceptance_criteria: document.getElementById('tkAcc').value.trim(),
+        status: 'Assigned'
       };
       state.tasks.unshift(task);
-      closeModal('taskModal');
-      e.target.reset();
-      renderView();
-      toast('Task added');
-      if (state.live) {
-        try { await apiPost({ action: 'addTask', ...task, createdBy: state.user?.name }); } catch {}
-      }
-    });
+      const ownerEmails = state.users.filter(u => ownerIds.includes(u.id)).map(u => u.email);
+      await postApi({ action: 'createTask', actor_id: state.user.id, ...task, owner_ids: ownerIds, send_email: document.getElementById('tkEmail').checked, owner_emails: ownerEmails });
+      state.notifications.unshift({ title: 'Task Assigned', message: task.title });
+      showToast(`Task assigned: ${task.title}`);
+    }
 
-    async function updateTaskStatus(id, status) {
-      const t = state.tasks.find(x => String(x.id) === String(id));
+    async function reviewTask(taskId, status) {
+      const t = state.tasks.find(x => x.id === taskId);
       if (!t) return;
+      if (status === 'Approved' && String(t.owner_ids).split(',').includes(state.user.id)) return showToast('Cannot approve your own task');
       t.status = status;
-      renderView();
-      toast(`Moved to ${status}`);
-      if (state.live) {
-        try { await apiPost({ action: 'updateTaskStatus', id, status }); } catch {}
-      }
+      await postApi({ action: 'transitionTask', actor_id: state.user.id, actor_role: state.user.application_role, task_id: taskId, status, quality_score: status === 'Approved' ? 4 : undefined });
+      showToast(`Task status: ${status}`);
+      render();
     }
 
-    function onDropTask(e, col) {
+    async function adminUpdateUser(targetId, field, value) {
+      const u = state.users.find(x => x.id === targetId);
+      if (u) u[field] = value;
+      await postApi({ action: 'adminUpdateUser', actor_id: state.user.id, actor_role: state.user.application_role, target_id: targetId, [field]: value });
+      showToast(`Updated ${field}`);
+    }
+
+    async function sendChat(e) {
       e.preventDefault();
-      const id = e.dataTransfer.getData('text/plain');
-      if (id) updateTaskStatus(id, col);
+      const message = document.getElementById('chatMsg').value.trim();
+      const tagged_task_id = document.getElementById('chatTag').value;
+      const item = { id: 'm_' + Date.now(), author_name: state.user.full_name, message, tagged_task_id, created_at: 'Now' };
+      state.chat.push(item);
+      await postApi({ action: 'postChat', actor_id: state.user.id, actor_name: state.user.full_name, message, tagged_task_id });
+      showToast(`New message from ${state.user.full_name}`);
     }
 
-    async function deleteTask(id) {
-      state.tasks = state.tasks.filter(t => String(t.id) !== String(id));
-      renderView();
-      toast('Task deleted');
-      if (state.live) {
-        try { await apiPost({ action: 'adminDeleteTask', adminRole: state.user?.role, id }); } catch {}
-      }
-    }
-
-    async function postAnnouncement(e) {
+    async function addOpenTask(e) {
       e.preventDefault();
-      const msg = document.getElementById('annInput').value.trim();
-      if (!msg) return;
-      const item = { id: 'a' + Date.now(), author: state.user?.name || 'User', role: state.user?.role || 'Volunteer', message: msg, timestamp: 'Just now' };
-      state.announcements.unshift(item);
-      renderView();
-      toast('Update posted');
-      if (state.live) {
-        try { await apiPost({ action: 'addAnnouncement', ...item }); } catch {}
-      }
+      const title = document.getElementById('otTitle').value.trim();
+      state.openTasks.unshift({ id: 'ot_' + Date.now(), title, status: 'Open' });
+      await postApi({ action: 'createOpenTask', actor_id: state.user.id, title });
+      showToast('Open task posted');
     }
 
-    async function adminAddUser(e) {
+    async function claimOpen(id, mode) {
+      await postApi({ action: 'claimOpenTask', actor_id: state.user.id, id, mode });
+      showToast(mode === 'claim' ? 'Task claimed' : 'Help request sent');
+    }
+
+    async function addPoll(e) {
       e.preventDefault();
-      const u = {
-        id: 'u' + Date.now(),
-        name: document.getElementById('admName').value.trim(),
-        email: document.getElementById('admEmail').value.trim(),
-        password: document.getElementById('admPass').value.trim(),
-        role: document.getElementById('admRole').value,
-        status: 'Active',
-        points: 0
-      };
-      state.users.push(u);
-      renderView();
-      toast('Member added');
-      if (state.live) {
-        try { await apiPost({ action: 'adminAddUser', adminRole: state.user?.role, ...u }); } catch {}
+      const question = document.getElementById('pollQ').value.trim();
+      const options = document.getElementById('pollOpts').value.split(',').map(s => s.trim()).filter(Boolean);
+      state.polls.unshift({ id: 'p_' + Date.now(), question, options, votes: {} });
+      await postApi({ action: 'createPoll', actor_id: state.user.id, question, options });
+      render();
+    }
+
+    async function votePoll(pollId, option) {
+      const p = state.polls.find(x => x.id === pollId);
+      if (p) p.votes[state.user.id] = option;
+      await postApi({ action: 'votePoll', actor_id: state.user.id, poll_id: pollId, option });
+      render();
+    }
+
+    async function addMeeting(e) {
+      e.preventDefault();
+      const m = { id: 'mt_' + Date.now(), title: document.getElementById('mtgTitle').value.trim(), date_iso: document.getElementById('mtgDate').value, location: document.getElementById('mtgLoc').value.trim(), attendance: {}, minutes: { notes: '' }, updated_by: state.user.full_name };
+      state.meetings.unshift(m);
+      await postApi({ action: 'saveMeeting', actor_id: state.user.id, actor_name: state.user.full_name, ...m });
+      showToast('Meeting scheduled');
+    }
+
+    async function setAttendance(mtgId, userId, status) {
+      const m = state.meetings.find(x => x.id === mtgId);
+      if (m) m.attendance[userId] = status;
+      await postApi({ action: 'saveMeeting', id: mtgId, actor_name: state.user.full_name, attendees_json: m.attendance });
+    }
+
+    async function saveMom(mtgId) {
+      const notes = document.getElementById('mom_' + mtgId).value;
+      const m = state.meetings.find(x => x.id === mtgId);
+      if (m) { m.minutes = { notes }; m.updated_by = state.user.full_name; }
+      await postApi({ action: 'saveMeeting', id: mtgId, actor_name: state.user.full_name, minutes_json: { notes } });
+      showToast('Minutes of Meeting saved');
+    }
+
+    async function runRecurring() {
+      const res = await postApi({ action: 'runRecurringEngine' });
+      showToast(`Recurring engine ran (${res.created || 0} created)`);
+      bootstrapFromSheet();
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      const unauth = !state.user || state.view === 'home';
+      root.innerHTML = unauth ? renderAuthScreen() : renderShell();
+      if (state.toast) {
+        const t = document.createElement('div');
+        t.className = 'fixed top-4 right-4 z-50 bg-navy text-white border border-gold px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold';
+        t.textContent = state.toast;
+        root.appendChild(t);
       }
     }
 
-    async function adminChangeRole(id, role) {
-      const u = state.users.find(x => String(x.id) === String(id));
-      if (u) u.role = role;
-      toast('Role updated');
-      if (state.live) {
-        try { await apiPost({ action: 'adminUpdateUser', adminRole: state.user?.role, id, role }); } catch {}
-      }
-    }
-
-    function exportCSV() {
-      const rows = [['ID','Title','KRA','Assignee','Status','Due Date'], ...state.tasks.map(t => [t.id, `"${(t.title||'').replace(/"/g,'""')}"`, t.kra, t.assignee, t.status, t.dueDate])];
-      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'iic-dmims-tasks.csv';
-      a.click();
-    }
-
-    // Command Palette (Ctrl+K)
-    function openCmdPalette() {
-      openModal('cmdModal');
-      const input = document.getElementById('cmdInput');
-      input.value = '';
-      renderCmdResults('');
-      setTimeout(() => input.focus(), 40);
-    }
-    function renderCmdResults(q) {
-      const res = document.getElementById('cmdResults');
-      const items = NAV_ITEMS.filter(n => (!n.adminOnly || state.user?.role === 'Admin') && n.label.toLowerCase().includes(q.toLowerCase()));
-      res.innerHTML = items.map(i => `<button onclick="switchView('${i.id}');closeModal('cmdModal')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">${i.label}</button>`).join('');
-    }
-    document.getElementById('cmdInput').addEventListener('input', e => renderCmdResults(e.target.value));
-    document.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
-      if (e.key === 'Escape') { closeModal('cmdModal'); closeModal('taskModal'); closeModal('apiModal'); }
-    });
-
-    initAuth();
+    render();
   </script>
 </body>
 </html>
