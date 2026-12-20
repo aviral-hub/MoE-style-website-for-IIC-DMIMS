@@ -33,7 +33,6 @@
     const DEFAULT_API_URL =
       'https://script.google.com/macros/s/AKfycbxu4npFsr-fteAfQuPwKb9U1wsxrPe6nH4_NeFPejXDc60vT14dyHUtHTcAsPhPE2b5Bg/exec';
 
-    // Always prefer the new URL unless manually overridden
     if (localStorage.getItem('iic_api_url') && localStorage.getItem('iic_api_url') !== DEFAULT_API_URL) {
       localStorage.setItem('iic_api_url', DEFAULT_API_URL);
     }
@@ -219,20 +218,26 @@
       state.authError = '';
       state.authLoading = true;
       render();
+
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPass').value.trim();
+
       try {
-        const email = document.getElementById('authEmail').value.trim().toLowerCase();
-        const password = document.getElementById('authPass').value;
         const res = await postApi({ action: 'login', email, password });
-        if (!res.success || !res.user) {
-          throw new Error(res.error || 'Invalid email or password.');
+
+        if (res && res.success && res.user) {
+          const statusVal = String(res.user.member_status || res.user.status || '').trim().toLowerCase();
+          if (statusVal !== 'active') {
+            throw new Error('Your account is paused or inactive. Contact Admin.');
+          }
+          setSession(res.user);
+          showToast('Login successful! Welcome ' + (res.user.full_name || res.user.name || res.user.email));
+          return;
         }
-        const statusVal = String(res.user.member_status || res.user.status || '').toLowerCase();
-        if (statusVal !== 'active') {
-          throw new Error('Your account is paused or inactive. Contact Admin.');
-        }
-        setSession(res.user);
+
+        throw new Error((res && res.error) ? res.error : 'Invalid email or password.');
       } catch (err) {
-        state.authError = err.message;
+        state.authError = err.message || 'Login failed. Please check your email and password.';
       } finally {
         state.authLoading = false;
         render();
@@ -247,7 +252,7 @@
       try {
         const full_name = document.getElementById('regName').value.trim();
         const email = document.getElementById('regEmail').value.trim().toLowerCase();
-        const password = document.getElementById('regPass').value;
+        const password = document.getElementById('regPass').value.trim();
         const res = await postApi({ action: 'register', full_name, email, password });
         if (!res.success || !res.user) {
           throw new Error(res.error || 'Registration failed.');
